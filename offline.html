@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مفيش اتصال — KOURA</title>
+<meta name="theme-color" content="#0A0E19">
+<meta name="robots" content="noindex">
+<style>
+:root{--ink:#0A0E19;--orange:#F87115;--muted:#9AA6B8}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{background:radial-gradient(120% 70% at 50% 0%,#132038 0%,var(--ink) 60%);color:#fff;
+ font-family:"Almarai",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;
+ padding:28px;text-align:center;-webkit-font-smoothing:antialiased}
+.box{max-width:420px;width:100%}
+.badge{width:74px;height:74px;margin:0 auto 22px;display:block}
+h1{font-size:24px;line-height:1.35;margin:0 0 12px;font-weight:800}
+p{font-size:14.5px;line-height:1.9;color:var(--muted);margin:0 0 10px}
+.en{font-size:12.5px;color:#6F7B8D;margin-top:18px}
+button{margin-top:26px;width:100%;height:52px;border:0;border-radius:14px;background:var(--orange);color:#fff;
+ font:inherit;font-size:15px;font-weight:800;box-shadow:0 12px 26px rgba(248,113,21,.25)}
+a.plain{display:inline-block;margin-top:16px;color:var(--muted);font-size:13px;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:2px}
+.mark{font-family:ui-sans-serif,system-ui;font-weight:800;letter-spacing:.14em;font-size:13px;color:#fff;opacity:.85;margin-top:34px}
+.mark span{color:var(--orange)}
+</style>
+<link rel="manifest" href="/manifest-en.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KOURA">
+</head>
+<body>
+<div class="box">
+  <img class="badge" src="/icons/icon-192.png" alt="" width="74" height="74">
+  <h1>مفيش اتصال بالإنترنت</h1>
+  <p>الصفحة دي محتاجة نت عشان تفتح. لو كنت فتحت الموقع قبل كده، الصفحات اللي زرتها موجودة وبتفتح من غير نت.</p>
+  <p class="en">You are offline. Pages you already visited still open from the phone.</p>
+  <button type="button" onclick="location.reload()">جرّب تاني</button>
+  <a class="plain" href="/">الصفحة الرئيسية</a>
+  <div class="mark">KOURA<span>.</span></div>
+</div>
+<script src="/assets/js/pwa.js?v=22" defer></script>
+</body>
+</html>
