@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /offline.html
+
+Sitemap: https://koura.top/sitemap.xml
