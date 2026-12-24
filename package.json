@@ -1,0 +1,14 @@
+{
+  "name": "koura-top-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "koura.top - static Arabic/English site for KOURA Software Solutions. No build step for the site itself; the tests are the only dev dependency.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
