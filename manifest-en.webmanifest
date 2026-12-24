@@ -1,0 +1,56 @@
+{
+  "id": "/en/",
+  "name": "KOURA Software Solutions",
+  "short_name": "KOURA",
+  "description": "Websites, online stores, mobile apps and custom software, built in Arabic and English.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/en/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#0A0E19",
+  "theme_color": "#0A0E19",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Work",
+      "url": "/#work"
+    },
+    {
+      "name": "Contact",
+      "url": "/#contact"
+    },
+    {
+      "name": "Founder",
+      "url": "/founder"
+    }
+  ]
+}
