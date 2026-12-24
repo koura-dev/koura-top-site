@@ -1,0 +1,38 @@
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; frame-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'unsafe-hashes' 'sha256-/x7W7R75k8Roq0WaVRQX9blP4OufE5xbAdzklGxsgpw=' 'sha256-9gOBGqEQINNDuds+tkXbNzih6klbz+KeCyxEj4KRLeM='; style-src 'self' 'unsafe-hashes' 'sha256-+naa4DVyLB6dFJG6pe9ePhWQvc+IemcuXsxc1C9yQdg=' 'sha256-DL4dR0ucpjxX0M7KApeq8Oec4Let39OHQ/jv0WLN72k=' 'sha256-K9+ORf38cBZRtn9YJ8PSd1A5CUefJHMOT3UAae8AuDw=' 'sha256-MHGr6LaI0j8NG/cnnidRFFhhApeSvRAsmmA57NwnQUg=' 'sha256-S4kYrYHvDmsK7JJvjTUK7FkAx1rn5bVB92bck37079c=' 'sha256-kw3qgWMUfnG+s3Ny8bcqtkTCLOYjQfv7LCjLF00T59k=' 'sha256-lYkf4LcS0bcwdGb9i5UPDVMOwJXTz+yF5Ep24BySZ4s=' 'sha256-q102hPDS3xa/kcZ/nBnf4Q1IKyU/ozeYu6bUAvOYZs0=' 'sha256-vKKM6mprsBWyu0fmnRk7KAqr2sn/8yJ4NnHQA/CK7Cw='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'
+
+# llms.txt and the crawler files are plain text, not HTML
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+# The admin app is a separate host (koura-admin.pages.dev) and sets noindex there.
+# These rules cover any admin-shaped path on the public site itself.
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/admin
+  X-Robots-Tag: noindex, nofollow
+
+/wp-admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+
+/manifest-en.webmanifest
+  Cache-Control: no-cache, must-revalidate
+
+/manifest-ar.webmanifest
+  Cache-Control: no-cache, must-revalidate
+
+/offline.html
+  Cache-Control: no-cache, must-revalidate
