@@ -1,0 +1,43 @@
+# KOURA Software Solutions
+
+> KOURA Software Solutions is a software company in Egypt. It designs and builds websites, online stores, mobile apps and custom management systems in Arabic and English, for companies and founders in Egypt and remotely.
+
+- Official site (Arabic home): https://koura.top/ar/
+- English home: https://koura.top/en/
+- Email: koura.software@gmail.com
+- Phone and WhatsApp: +20 114 523 7482
+- Location: Sharqia Governorate, Egypt. Work is delivered on site inside Egypt and remotely inside and outside Egypt.
+- Languages: Arabic and English.
+- Payment: split across delivery stages (deposit, then after design or demo approval, the rest on delivery) through InstaPay, Fawry, Vodafone Cash, Orange Cash and Etisalat Cash. The source code, hosting and domain are handed over in the client's name.
+
+## Services
+
+- [Website design and development](https://koura.top/en/web-development/): company websites and online stores in Arabic and English, custom code, editable after launch.
+- [Mobile app development](https://koura.top/en/mobile-apps/): Android and iPhone apps built with React Native from one codebase.
+- [Custom software and management systems](https://koura.top/en/custom-software/): booking, inventory, subscriptions, members, invoices and internal dashboards.
+- [Qoura gym management app](https://koura.top/en/gym-management-app/): members, subscriptions with expiry alerts, QR attendance, PDF reports, works without internet with a Google Drive backup. Built with React Native, Expo and TypeScript.
+- [Founder](https://koura.top/en/founder/)
+- [Privacy policy](https://koura.top/en/privacy/)
+- [Terms and conditions](https://koura.top/en/terms/)
+
+## Arabic
+
+- [الموقع الرسمي](https://koura.top/ar/)
+- [تصميم وتطوير المواقع والمتاجر الإلكترونية](https://koura.top/ar/web-development/)
+- [تطوير تطبيقات الموبايل](https://koura.top/ar/mobile-apps/)
+- [أنظمة إدارة مخصصة](https://koura.top/ar/custom-software/)
+- [Qoura لإدارة الجيم](https://koura.top/ar/gym-management-app/)
+- [صفحة المؤسس](https://koura.top/ar/founder/)
+- [سياسة الخصوصية](https://koura.top/ar/privacy/)
+- [الشروط والأحكام](https://koura.top/ar/terms/)
+
+## Notes
+
+- Prices are quoted in writing per project, after the scope is agreed.
+- Every project is handed over with its source code, hosting and domain in the client's name.
+## New pages
+- Qoura product: https://koura.top/en/qoura/ and https://koura.top/ar/qoura/
+- Blog index: https://koura.top/en/blog/ and https://koura.top/ar/blog/
+- Custom software article: https://koura.top/en/blog/custom-software-egypt/ and https://koura.top/ar/blog/custom-software-egypt/
+- UI/UX design service: https://koura.top/en/ui-ux-design/ and https://koura.top/ar/ui-ux-design/
+- Maintenance and support service: https://koura.top/en/maintenance-support/ and https://koura.top/ar/maintenance-support/
