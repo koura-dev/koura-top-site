@@ -161,6 +161,9 @@ body.menu-open .burger i::after{transform:translateY(-6px) rotate(-45deg)}
 /* mobile drawer */
 .drawer{
   position:fixed;inset:var(--head-h) 0 0 0;z-index:55;background:var(--ink);overflow-y:auto;
+  /* .site-head has a backdrop-filter, which makes it the containing block for this
+     fixed drawer; an explicit height keeps the menu full-screen instead of collapsing. */
+  height:calc(100vh - var(--head-h));height:calc(100dvh - var(--head-h));
   border-bottom:1px solid rgba(255,255,255,.1);
   padding:16px var(--pad) 30px;display:none;flex-direction:column;gap:2px;
 }
