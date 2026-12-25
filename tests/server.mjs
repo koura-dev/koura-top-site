@@ -27,6 +27,16 @@ const TYPES = {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname === '/api/health') {
+    res.writeHead(200, { 'content-type': TYPES['.json'] });
+    res.end(JSON.stringify({ ok: true, dbBound: false, needsSetup: true }));
+    return;
+  }
+  if (url.pathname.startsWith('/api/')) {
+    res.writeHead(503, { 'content-type': TYPES['.json'] });
+    res.end(JSON.stringify({ error: 'D1 not bound in static test server.' }));
+    return;
+  }
   let file = path.join(ROOT, decodeURIComponent(url.pathname));
   if (!file.startsWith(ROOT)) {
     res.writeHead(403).end('forbidden');

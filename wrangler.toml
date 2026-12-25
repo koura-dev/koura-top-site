@@ -1,0 +1,15 @@
+name = "koura-top-site"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "."
+
+# Bind your Cloudflare D1 database here after creating it:
+#   npx wrangler d1 create koura-db
+# Then paste the returned database_id below and run:
+#   npx wrangler d1 execute koura-db --file=./db/schema.sql
+# The D1 binding stays commented out until the database really exists: a
+# placeholder database_id makes the Cloudflare Pages deploy fail. After
+# `npx wrangler d1 create koura-db`, uncomment the block below and paste the id.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "koura-db"
+# database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

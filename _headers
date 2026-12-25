@@ -18,9 +18,15 @@
 # These rules cover any admin-shaped path on the public site itself.
 /admin/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
 
 /admin
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/api/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
 
 /wp-admin/*
   X-Robots-Tag: noindex, nofollow

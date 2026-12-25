@@ -169,3 +169,74 @@ test.describe('hero heading stays in its column and clear of the K mark', () => 
     });
   }
 });
+
+test.describe('admin panel layout on phone and desktop', () => {
+  for (const viewport of VIEWPORTS) {
+    test(`/admin/ renders cleanly with no overflow at ${viewport.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto('/admin/');
+      await expect(page.locator('#login-form')).toBeVisible();
+      await expect(page.locator('#auth-screen')).toBeVisible();
+      const m = await measureOverflow(page);
+      expect(m.offenders, `elements past the viewport: ${JSON.stringify(m.offenders)}`).toEqual([]);
+      expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
+    });
+  }
+});
+
+test.describe('header buttons alignment and heights', () => {
+  for (const url of ['/ar/', '/en/']) {
+    test(`${url} desktop header controls share equal height and center line`, async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const metrics = await page.evaluate(() => {
+        const els = ['.head-tel', '.lang', '.head-cta']
+          .map((sel) => document.querySelector(sel))
+          .filter(Boolean)
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { cls: el.className, height: Math.round(r.height), midY: Math.round(r.top + r.height / 2) };
+          });
+        return els;
+      });
+      expect(metrics.length).toBe(3);
+      for (const m of metrics) {
+        expect(Math.abs(m.height - metrics[0].height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(m.midY - metrics[0].midY)).toBeLessThanOrEqual(2);
+      }
+    });
+
+    test(`${url} phone header groups lang and burger together cleanly`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => {
+        const brand = document.querySelector('.brand').getBoundingClientRect();
+        const lang = document.querySelector('.lang').getBoundingClientRect();
+        const burger = document.querySelector('.burger').getBoundingClientRect();
+        const gapBetween = Math.min(Math.abs(lang.left - burger.right), Math.abs(burger.left - lang.right));
+        const gapFromBrand = Math.min(Math.abs(lang.left - brand.right), Math.abs(brand.left - lang.right));
+        return {
+          langH: Math.round(lang.height),
+          burgerH: Math.round(burger.height),
+          gapBetween: Math.round(gapBetween),
+          gapFromBrand: Math.round(gapFromBrand),
+        };
+      });
+      expect(Math.abs(m.langH - m.burgerH)).toBeLessThanOrEqual(1);
+      expect(m.gapBetween).toBeLessThanOrEqual(16);
+      expect(m.gapFromBrand).toBeGreaterThan(40);
+
+      // Drawer CTA button keeps button height and clean font size.
+      await page.locator('.burger').click();
+      const drawerBtn = await page.evaluate(() => {
+        const btn = document.querySelector('.drawer .btn');
+        const cs = getComputedStyle(btn);
+        return { height: Math.round(btn.getBoundingClientRect().height), fontSize: parseFloat(cs.fontSize) };
+      });
+      expect(drawerBtn.height).toBeGreaterThanOrEqual(48);
+      expect(drawerBtn.fontSize).toBeLessThanOrEqual(16);
+    });
+  }
+});

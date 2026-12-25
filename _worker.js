@@ -1,4 +1,4 @@
-// Redirects and crawler headers live in code so they survive every publish.
+// Cloudflare Pages Worker: redirects, crawler headers, and D1-backed Admin API.
 const OLD = {
   '/': '/ar/',
   '/ar': '/ar/',
@@ -9,15 +9,501 @@ const OLD = {
   '/terms': '/en/terms/',
   '/terms-ar': '/ar/terms/',
 };
-const TYPES = { '/llms.txt': 'text/plain; charset=utf-8', '/robots.txt': 'text/plain; charset=utf-8', '/sitemap.xml': 'application/xml; charset=utf-8' };
+
+const TYPES = {
+  '/llms.txt': 'text/plain; charset=utf-8',
+  '/robots.txt': 'text/plain; charset=utf-8',
+  '/sitemap.xml': 'application/xml; charset=utf-8',
+};
+
+const SESSION_COOKIE = 'koura_session';
+const SESSION_DAYS = 7;
+const PBKDF2_ITERATIONS = 100000;
+const ALLOWED_STATUSES = new Set(['new', 'contacted', 'won', 'archived']);
+const ALLOWED_POST_STATUSES = new Set(['draft', 'published']);
+
+function json(data, status = 200, extraHeaders = {}) {
+  const headers = new Headers({
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-robots-tag': 'noindex, nofollow',
+    ...extraHeaders,
+  });
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+function timingSafeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return bytesToHex(new Uint8Array(digest));
+}
+
+async function hashPassword(password, saltHex) {
+  const salt = saltHex ? hexToBytes(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS },
+    key,
+    256
+  );
+  return { hash: bytesToHex(new Uint8Array(bits)), salt: bytesToHex(salt) };
+}
+
+function parseCookies(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+function sessionCookieHeader(token, maxAgeSeconds, requestUrl) {
+  const secure = requestUrl.protocol === 'https:' ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+async function readJsonBody(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanStr(val, maxLen = 500) {
+  return String(val ?? '').trim().slice(0, maxLen);
+}
+
+function slugify(input) {
+  return cleanStr(input, 120)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+async function getAdminUserCount(db) {
+  const row = await db.prepare('SELECT COUNT(*) AS cnt FROM admin_users').first();
+  return Number(row?.cnt || 0);
+}
+
+async function getSessionUser(request, db) {
+  const cookies = parseCookies(request.headers.get('cookie'));
+  const token = cookies[SESSION_COOKIE];
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const row = await db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.role, s.id AS session_id, s.expires_at
+       FROM sessions s
+       JOIN admin_users u ON u.id = s.user_id
+       WHERE s.token_hash = ?`
+    )
+    .bind(tokenHash)
+    .first();
+  if (!row) return null;
+  if (Date.parse(row.expires_at) <= Date.now()) {
+    await db.prepare('DELETE FROM sessions WHERE id = ?').bind(row.session_id).run();
+    return null;
+  }
+  return { id: row.id, email: row.email, name: row.name, role: row.role, sessionId: row.session_id };
+}
+
+async function createSession(db, userId, requestUrl) {
+  const token = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString();
+  await db
+    .prepare('INSERT INTO sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?)')
+    .bind(userId, tokenHash, expiresAt)
+    .run();
+  return sessionCookieHeader(token, SESSION_DAYS * 86400, requestUrl);
+}
+
+async function logAudit(db, userId, action, entity, detail = '') {
+  try {
+    await db
+      .prepare('INSERT INTO audit_logs (user_id, action, entity, detail) VALUES (?, ?, ?, ?)')
+      .bind(userId, cleanStr(action, 80), cleanStr(entity, 80), cleanStr(detail, 240))
+      .run();
+  } catch {
+    // Non-fatal logging failure.
+  }
+}
+
+async function handleApi(request, env, url) {
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method.toUpperCase();
+  const db = env.DB;
+
+  if (path === '/api/health' && method === 'GET') {
+    if (!db) {
+      return json({ ok: true, dbBound: false, needsSetup: true, message: 'D1 binding DB is not configured yet.' });
+    }
+    try {
+      const cnt = await getAdminUserCount(db);
+      return json({ ok: true, dbBound: true, needsSetup: cnt === 0 });
+    } catch (err) {
+      return json({ ok: false, dbBound: true, error: 'Database schema not applied. Run db/schema.sql on D1.' }, 500);
+    }
+  }
+
+  if (!db) {
+    return json({ error: 'قاعدة بيانات Cloudflare D1 غير مربوطة بعد. اربط binding باسم DB في إعدادات Cloudflare Pages.' }, 503);
+  }
+
+  // Public lead submission from website contact/start form.
+  if (path === '/api/inquiries' && method === 'POST') {
+    const body = await readJsonBody(request);
+    if (!body) return json({ error: 'Invalid JSON body.' }, 400);
+    // Honeypot spam protection.
+    if (cleanStr(body.website, 100)) return json({ ok: true }, 201);
+
+    const name = cleanStr(body.name, 120);
+    const whatsapp = cleanStr(body.whatsapp, 40);
+    if (name.length < 2) return json({ error: 'Name is required.' }, 400);
+    if (whatsapp.replace(/\D/g, '').length < 9) return json({ error: 'Valid WhatsApp number is required.' }, 400);
+
+    const res = await db
+      .prepare(
+        `INSERT INTO inquiries (name, whatsapp, project_type, project_size, languages, details, locale, page_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        name,
+        whatsapp,
+        cleanStr(body.project_type, 120),
+        cleanStr(body.project_size, 120),
+        cleanStr(body.languages, 120),
+        cleanStr(body.details, 2000),
+        cleanStr(body.locale, 10) === 'en' ? 'en' : 'ar',
+        cleanStr(body.page_url, 200)
+      )
+      .run();
+
+    return json({ ok: true, id: res.meta?.last_row_id ?? null }, 201);
+  }
+
+  // Auth: current session status.
+  if (path === '/api/auth/me' && method === 'GET') {
+    const userCount = await getAdminUserCount(db);
+    const user = await getSessionUser(request, db);
+    return json({ authenticated: !!user, needsSetup: userCount === 0, user });
+  }
+
+  // Auth: one-time first admin setup (locked as soon as any user exists).
+  if (path === '/api/auth/setup' && method === 'POST') {
+    const existingCount = await getAdminUserCount(db);
+    if (existingCount > 0) {
+      return json({ error: 'تم إعداد حساب الأدمن بالفعل. سجّل الدخول بحسابك.' }, 403);
+    }
+    const body = await readJsonBody(request);
+    if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+    const name = cleanStr(body.name, 100) || 'Admin';
+    const email = cleanStr(body.email, 160).toLowerCase();
+    const password = String(body.password || '');
+    if (!email.includes('@')) return json({ error: 'اكتب بريد إلكتروني صحيح.' }, 400);
+    if (password.length < 8) return json({ error: 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.' }, 400);
+
+    const { hash, salt } = await hashPassword(password);
+    const res = await db
+      .prepare('INSERT INTO admin_users (email, name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)')
+      .bind(email, name, hash, salt, 'owner')
+      .run();
+    const userId = res.meta?.last_row_id;
+    const cookie = await createSession(db, userId, url);
+    await logAudit(db, userId, 'setup', 'admin_user', email);
+    return json(
+      { ok: true, user: { id: userId, email, name, role: 'owner' } },
+      201,
+      { 'set-cookie': cookie }
+    );
+  }
+
+  // Auth: login.
+  if (path === '/api/auth/login' && method === 'POST') {
+    const body = await readJsonBody(request);
+    if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+    const email = cleanStr(body.email, 160).toLowerCase();
+    const password = String(body.password || '');
+    if (!email || !password) return json({ error: 'أدخل البريد الإلكتروني وكلمة المرور.' }, 400);
+
+    const user = await db
+      .prepare('SELECT id, email, name, role, password_hash, password_salt FROM admin_users WHERE email = ?')
+      .bind(email)
+      .first();
+    if (!user) return json({ error: 'بيانات الدخول غير صحيحة.' }, 401);
+
+    const { hash } = await hashPassword(password, user.password_salt);
+    if (!timingSafeEqualHex(hash, user.password_hash)) {
+      return json({ error: 'بيانات الدخول غير صحيحة.' }, 401);
+    }
+
+    const cookie = await createSession(db, user.id, url);
+    await logAudit(db, user.id, 'login', 'session', email);
+    return json(
+      { ok: true, user: { id: user.id, email: user.email, name: user.name, role: user.role } },
+      200,
+      { 'set-cookie': cookie }
+    );
+  }
+
+  // Auth: logout.
+  if (path === '/api/auth/logout' && method === 'POST') {
+    const user = await getSessionUser(request, db);
+    if (user) {
+      await db.prepare('DELETE FROM sessions WHERE id = ?').bind(user.sessionId).run();
+      await logAudit(db, user.id, 'logout', 'session', user.email);
+    }
+    return json({ ok: true }, 200, { 'set-cookie': sessionCookieHeader('', 0, url) });
+  }
+
+  // Protected admin routes.
+  if (path.startsWith('/api/admin/')) {
+    const user = await getSessionUser(request, db);
+    if (!user) return json({ error: 'يلزم تسجيل الدخول.' }, 401);
+
+    // Overview KPIs + recent logs.
+    if (path === '/api/admin/overview' && method === 'GET') {
+      const [inqTotal, inqNew, postsPublished, postsDraft, recentInquiries, recentLogs] = await Promise.all([
+        db.prepare('SELECT COUNT(*) AS cnt FROM inquiries').first(),
+        db.prepare("SELECT COUNT(*) AS cnt FROM inquiries WHERE status = 'new'").first(),
+        db.prepare("SELECT COUNT(*) AS cnt FROM blog_posts WHERE status = 'published'").first(),
+        db.prepare("SELECT COUNT(*) AS cnt FROM blog_posts WHERE status = 'draft'").first(),
+        db.prepare('SELECT id, name, whatsapp, project_type, status, created_at FROM inquiries ORDER BY id DESC LIMIT 6').all(),
+        db.prepare('SELECT id, action, entity, detail, created_at FROM audit_logs ORDER BY id DESC LIMIT 8').all(),
+      ]);
+      return json({
+        stats: {
+          totalInquiries: Number(inqTotal?.cnt || 0),
+          newInquiries: Number(inqNew?.cnt || 0),
+          publishedPosts: Number(postsPublished?.cnt || 0),
+          draftPosts: Number(postsDraft?.cnt || 0),
+        },
+        recentInquiries: recentInquiries.results || [],
+        recentLogs: recentLogs.results || [],
+      });
+    }
+
+    // Inquiries list.
+    if (path === '/api/admin/inquiries' && method === 'GET') {
+      const status = cleanStr(url.searchParams.get('status'), 20);
+      const q = cleanStr(url.searchParams.get('q'), 80);
+      const clauses = [];
+      const params = [];
+      if (ALLOWED_STATUSES.has(status)) {
+        clauses.push('status = ?');
+        params.push(status);
+      }
+      if (q) {
+        clauses.push('(name LIKE ? OR whatsapp LIKE ? OR project_type LIKE ? OR details LIKE ?)');
+        const like = `%${q}%`;
+        params.push(like, like, like, like);
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+      const stmt = db.prepare(`SELECT * FROM inquiries ${where} ORDER BY id DESC LIMIT 200`);
+      const res = params.length ? await stmt.bind(...params).all() : await stmt.all();
+      return json({ inquiries: res.results || [] });
+    }
+
+    // Inquiry update / delete.
+    const inqMatch = path.match(/^\/api\/admin\/inquiries\/(\d+)$/);
+    if (inqMatch) {
+      const id = Number(inqMatch[1]);
+      if (method === 'PATCH') {
+        const body = await readJsonBody(request);
+        if (!body) return json({ error: 'Invalid JSON.' }, 400);
+        const status = body.status !== undefined ? cleanStr(body.status, 20) : null;
+        if (status !== null && !ALLOWED_STATUSES.has(status)) {
+          return json({ error: 'حالة غير صالحة.' }, 400);
+        }
+        const notes = body.notes !== undefined ? cleanStr(body.notes, 2000) : null;
+        if (status !== null && notes !== null) {
+          await db.prepare("UPDATE inquiries SET status = ?, notes = ?, updated_at = datetime('now') WHERE id = ?").bind(status, notes, id).run();
+        } else if (status !== null) {
+          await db.prepare("UPDATE inquiries SET status = ?, updated_at = datetime('now') WHERE id = ?").bind(status, id).run();
+        } else if (notes !== null) {
+          await db.prepare("UPDATE inquiries SET notes = ?, updated_at = datetime('now') WHERE id = ?").bind(notes, id).run();
+        }
+        await logAudit(db, user.id, 'update', 'inquiry', `#${id} ${status || ''}`.trim());
+        const updated = await db.prepare('SELECT * FROM inquiries WHERE id = ?').bind(id).first();
+        return json({ ok: true, inquiry: updated });
+      }
+      if (method === 'DELETE') {
+        await db.prepare('DELETE FROM inquiries WHERE id = ?').bind(id).run();
+        await logAudit(db, user.id, 'delete', 'inquiry', `#${id}`);
+        return json({ ok: true });
+      }
+    }
+
+    // Blog posts CRUD.
+    if (path === '/api/admin/posts' && method === 'GET') {
+      const res = await db.prepare('SELECT * FROM blog_posts ORDER BY id DESC').all();
+      return json({ posts: res.results || [] });
+    }
+
+    if (path === '/api/admin/posts' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'Invalid JSON.' }, 400);
+      const titleAr = cleanStr(body.title_ar, 180);
+      const slug = slugify(body.slug || body.title_en || titleAr);
+      if (!titleAr) return json({ error: 'العنوان بالعربية مطلوب.' }, 400);
+      if (!slug) return json({ error: 'الرابط (slug) بالإنجليزية مطلوب.' }, 400);
+      const status = ALLOWED_POST_STATUSES.has(body.status) ? body.status : 'draft';
+      const publishedAt = status === 'published' ? new Date().toISOString().slice(0, 10) : null;
+      try {
+        const res = await db
+          .prepare(
+            `INSERT INTO blog_posts (slug, title_ar, title_en, excerpt_ar, excerpt_en, status, published_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            slug,
+            titleAr,
+            cleanStr(body.title_en, 180),
+            cleanStr(body.excerpt_ar, 500),
+            cleanStr(body.excerpt_en, 500),
+            status,
+            publishedAt
+          )
+          .run();
+        const post = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(res.meta?.last_row_id).first();
+        await logAudit(db, user.id, 'create', 'blog_post', slug);
+        return json({ ok: true, post }, 201);
+      } catch {
+        return json({ error: 'هذا الرابط (slug) مستخدم بالفعل.' }, 409);
+      }
+    }
+
+    const postMatch = path.match(/^\/api\/admin\/posts\/(\d+)$/);
+    if (postMatch) {
+      const id = Number(postMatch[1]);
+      if (method === 'PATCH') {
+        const body = await readJsonBody(request);
+        if (!body) return json({ error: 'Invalid JSON.' }, 400);
+        const current = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(id).first();
+        if (!current) return json({ error: 'المقال غير موجود.' }, 404);
+        const nextStatus = ALLOWED_POST_STATUSES.has(body.status) ? body.status : current.status;
+        const nextPublished = nextStatus === 'published' ? (current.published_at || new Date().toISOString().slice(0, 10)) : null;
+        await db
+          .prepare(
+            `UPDATE blog_posts
+             SET slug = ?, title_ar = ?, title_en = ?, excerpt_ar = ?, excerpt_en = ?, status = ?, published_at = ?, updated_at = datetime('now')
+             WHERE id = ?`
+          )
+          .bind(
+            slugify(body.slug ?? current.slug) || current.slug,
+            cleanStr(body.title_ar ?? current.title_ar, 180),
+            cleanStr(body.title_en ?? current.title_en, 180),
+            cleanStr(body.excerpt_ar ?? current.excerpt_ar, 500),
+            cleanStr(body.excerpt_en ?? current.excerpt_en, 500),
+            nextStatus,
+            nextPublished,
+            id
+          )
+          .run();
+        const updated = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(id).first();
+        await logAudit(db, user.id, 'update', 'blog_post', updated.slug);
+        return json({ ok: true, post: updated });
+      }
+      if (method === 'DELETE') {
+        await db.prepare('DELETE FROM blog_posts WHERE id = ?').bind(id).run();
+        await logAudit(db, user.id, 'delete', 'blog_post', `#${id}`);
+        return json({ ok: true });
+      }
+    }
+
+    // Site settings read / save.
+    if (path === '/api/admin/settings' && method === 'GET') {
+      const res = await db.prepare('SELECT key, value, updated_at FROM site_settings ORDER BY key ASC').all();
+      const settings = {};
+      for (const row of res.results || []) settings[row.key] = row.value;
+      return json({ settings });
+    }
+
+    if (path === '/api/admin/settings' && method === 'PUT') {
+      const body = await readJsonBody(request);
+      if (!body || !body.settings || typeof body.settings !== 'object') {
+        return json({ error: 'Invalid settings payload.' }, 400);
+      }
+      const allowedKeys = new Set([
+        'whatsapp',
+        'phone_display',
+        'email',
+        'location_ar',
+        'location_en',
+        'announcement_ar',
+        'announcement_en',
+        'show_starting_prices',
+      ]);
+      const stmts = [];
+      for (const [k, v] of Object.entries(body.settings)) {
+        if (!allowedKeys.has(k)) continue;
+        stmts.push(
+          db
+            .prepare(
+              `INSERT INTO site_settings (key, value, updated_at)
+               VALUES (?, ?, datetime('now'))
+               ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+            )
+            .bind(k, cleanStr(v, 300))
+        );
+      }
+      if (stmts.length) await db.batch(stmts);
+      await logAudit(db, user.id, 'update', 'settings', `${stmts.length} keys`);
+      return json({ ok: true });
+    }
+
+    return json({ error: 'Admin endpoint not found.' }, 404);
+  }
+
+  return json({ error: 'API endpoint not found.' }, 404);
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith('/api/')) {
+      return handleApi(request, env, url);
+    }
+
     const to = OLD[url.pathname];
     if (to && (request.method === 'GET' || request.method === 'HEAD')) {
-      return new Response(null, { status: 301, headers: { location: 'https://koura.top' + to + url.search, 'cache-control': 'public, max-age=3600' } });
+      return new Response(null, {
+        status: 301,
+        headers: {
+          location: 'https://koura.top' + to + url.search,
+          'cache-control': 'public, max-age=3600',
+        },
+      });
     }
+
     const res = await env.ASSETS.fetch(request);
     const t = TYPES[url.pathname];
     if (t) {
@@ -25,11 +511,14 @@ export default {
       h.set('content-type', t);
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
     }
+
     if (url.pathname === '/admin' || url.pathname.indexOf('/admin/') === 0) {
       const h = new Headers(res.headers);
       h.set('x-robots-tag', 'noindex, nofollow');
+      h.set('cache-control', 'no-store');
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
     }
+
     return res;
   },
 };

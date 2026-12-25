@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة التحكم — KOURA</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0E19">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+<link rel="preload" href="/assets/fonts/almarai-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/admin.css?v=1">
+</head>
+<body class="admin-body">
+
+<!-- Auth / First-time setup screen -->
+<main id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img src="/assets/img/badge-64.png" alt="KOURA" width="42" height="42">
+      <div>
+        <strong>KOURA</strong>
+        <span>لوحة التحكم · Cloudflare D1</span>
+      </div>
+    </div>
+
+    <div id="db-warning" class="alert alert--warn" hidden>
+      <strong>قاعدة البيانات غير مربوطة بعد:</strong>
+      اربط Cloudflare D1 بـ binding اسمه <code>DB</code> في إعدادات المشروع ثم طبّق ملف <code>db/schema.sql</code>.
+    </div>
+
+    <div id="auth-error" class="alert alert--error" role="alert" hidden></div>
+
+    <!-- Login form -->
+    <form id="login-form" class="auth-form" autocomplete="on">
+      <h1>تسجيل الدخول</h1>
+      <p class="auth-sub">أدخل بيانات الأدمن لإدارة طلبات العملاء والمقالات وإعدادات الموقع.</p>
+      <label class="field">
+        <span>البريد الإلكتروني</span>
+        <input type="email" name="email" required placeholder="admin@koura.top" autocomplete="email">
+      </label>
+      <label class="field">
+        <span>كلمة المرور</span>
+        <input type="password" name="password" required minlength="8" placeholder="••••••••" autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn--primary btn--full">دخول إلى لوحة التحكم</button>
+    </form>
+
+    <!-- One-time setup form (shown only when admin_users table is empty) -->
+    <form id="setup-form" class="auth-form" hidden>
+      <h1>إعداد حساب الأدمن الأول</h1>
+      <p class="auth-sub">لا يوجد حساب أدمن بعد. هذا النموذج يعمل مرة واحدة فقط ثم يُغلق تلقائياً بعد الإنشاء.</p>
+      <label class="field">
+        <span>الاسم</span>
+        <input type="text" name="name" required placeholder="Mohamed Koura" autocomplete="name">
+      </label>
+      <label class="field">
+        <span>البريد الإلكتروني</span>
+        <input type="email" name="email" required placeholder="koura.software@gmail.com" autocomplete="email">
+      </label>
+      <label class="field">
+        <span>كلمة المرور (8 أحرف على الأقل)</span>
+        <input type="password" name="password" required minlength="8" placeholder="اختر كلمة مرور قوية" autocomplete="new-password">
+      </label>
+      <button type="submit" class="btn btn--primary btn--full">إنشاء حساب الأدمن وبدء الاستخدام</button>
+    </form>
+
+    <div class="auth-foot">
+      <a href="/ar/">← العودة إلى الموقع</a>
+      <span id="health-pill" class="pill pill--muted">جارٍ التحقق...</span>
+    </div>
+  </div>
+</main>
+
+<!-- Authenticated Admin Dashboard -->
+<div id="app-shell" class="app-shell" hidden>
+  <aside id="sidebar" class="sidebar" aria-label="قائمة لوحة التحكم">
+    <div class="sidebar__brand">
+      <img src="/assets/img/badge-64.png" alt="KOURA" width="36" height="36">
+      <div>
+        <strong>KOURA</strong>
+        <span>Admin</span>
+      </div>
+      <button id="sidebar-close" class="icon-btn sidebar__close" type="button" aria-label="إغلاق القائمة">✕</button>
+    </div>
+
+    <nav class="sidebar__nav">
+      <button class="nav-item is-active" type="button" data-tab="overview">نظرة عامة</button>
+      <button class="nav-item" type="button" data-tab="inquiries">طلبات العملاء <span id="nav-new-badge" class="badge" hidden>0</span></button>
+      <button class="nav-item" type="button" data-tab="posts">مقالات المدونة</button>
+      <button class="nav-item" type="button" data-tab="settings">إعدادات الموقع</button>
+    </nav>
+
+    <div class="sidebar__foot">
+      <div class="user-chip">
+        <strong id="user-name">Admin</strong>
+        <span id="user-email"></span>
+      </div>
+      <a class="btn btn--ghost btn--sm btn--full" href="/ar/" target="_blank" rel="noopener">عرض الموقع</a>
+      <button id="logout-btn" class="btn btn--danger btn--sm btn--full" type="button">تسجيل الخروج</button>
+    </div>
+  </aside>
+
+  <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div class="topbar__start">
+        <button id="menu-toggle" class="icon-btn topbar__burger" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="sidebar">
+          <span></span><span></span><span></span>
+        </button>
+        <h1 id="page-title" class="topbar__title">نظرة عامة</h1>
+      </div>
+      <div class="topbar__end">
+        <span class="pill pill--ok">D1 متصل</span>
+        <button id="refresh-btn" class="btn btn--ghost btn--sm" type="button">تحديث</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <main class="content">
+      <!-- Overview -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">إجمالي الطلبات</span>
+            <strong id="kpi-total" class="kpi-value">0</strong>
+          </article>
+          <article class="kpi-card kpi-card--accent">
+            <span class="kpi-label">طلبات جديدة</span>
+            <strong id="kpi-new" class="kpi-value">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">مقالات منشورة</span>
+            <strong id="kpi-published" class="kpi-value">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">مسودات</span>
+            <strong id="kpi-drafts" class="kpi-value">0</strong>
+          </article>
+        </div>
+
+        <div class="panel-grid">
+          <article class="card">
+            <div class="card__head">
+              <h2>أحدث الطلبات</h2>
+              <button class="link-btn" type="button" data-goto="inquiries">عرض الكل</button>
+            </div>
+            <div id="recent-inquiries" class="mini-list">
+              <p class="empty">لا توجد طلبات بعد.</p>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h2>آخر النشاطات</h2>
+            </div>
+            <div id="recent-logs" class="mini-list">
+              <p class="empty">لا يوجد نشاط مسجل بعد.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Inquiries -->
+      <section id="tab-inquiries" class="tab-panel" hidden>
+        <div class="toolbar">
+          <input id="inq-search" class="input" type="search" placeholder="ابحث بالاسم أو واتساب أو نوع المشروع...">
+          <select id="inq-filter" class="input input--select" aria-label="تصفية حسب الحالة">
+            <option value="">كل الحالات</option>
+            <option value="new">جديد</option>
+            <option value="contacted">قيد المتابعة</option>
+            <option value="won">تم الاتفاق</option>
+            <option value="archived">مؤرشف</option>
+          </select>
+          <button id="export-csv-btn" class="btn btn--ghost btn--sm" type="button">تصدير CSV</button>
+        </div>
+
+        <div id="inquiries-list" class="inq-list">
+          <p class="empty">جارٍ تحميل الطلبات...</p>
+        </div>
+      </section>
+
+      <!-- Blog posts -->
+      <section id="tab-posts" class="tab-panel" hidden>
+        <div class="card">
+          <div class="card__head">
+            <h2 id="post-form-title">إضافة مقال جديد</h2>
+            <button id="post-reset-btn" class="link-btn" type="button" hidden>إلغاء التعديل</button>
+          </div>
+          <form id="post-form" class="form-grid">
+            <input type="hidden" id="post-id">
+            <label class="field">
+              <span>العنوان بالعربية *</span>
+              <input id="post-title-ar" class="input" type="text" required placeholder="مثال: دليل بناء متجر إلكتروني في مصر">
+            </label>
+            <label class="field">
+              <span>الرابط (Slug) *</span>
+              <input id="post-slug" class="input" type="text" required placeholder="ecommerce-guide-egypt" dir="ltr">
+            </label>
+            <label class="field">
+              <span>العنوان بالإنجليزية</span>
+              <input id="post-title-en" class="input" type="text" placeholder="Ecommerce Guide in Egypt" dir="ltr">
+            </label>
+            <label class="field">
+              <span>الحالة</span>
+              <select id="post-status" class="input input--select">
+                <option value="draft">مسودة</option>
+                <option value="published">منشور</option>
+              </select>
+            </label>
+            <label class="field field--full">
+              <span>ملخص بالعربية</span>
+              <textarea id="post-excerpt-ar" class="input" rows="2" placeholder="وصف مختصر للمقال..."></textarea>
+            </label>
+            <label class="field field--full">
+              <span>ملخص بالإنجليزية</span>
+              <textarea id="post-excerpt-en" class="input" rows="2" placeholder="Short summary..." dir="ltr"></textarea>
+            </label>
+            <div class="field--full form-actions">
+              <button type="submit" class="btn btn--primary">حفظ المقال</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="posts-list" class="posts-list">
+          <p class="empty">جارٍ تحميل المقالات...</p>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="tab-settings" class="tab-panel" hidden>
+        <div class="card">
+          <div class="card__head">
+            <h2>إعدادات الموقع الأساسية</h2>
+          </div>
+          <form id="settings-form" class="form-grid">
+            <label class="field">
+              <span>رقم واتساب (دولي بدون +)</span>
+              <input id="set-whatsapp" class="input" type="text" dir="ltr" placeholder="201145237482">
+            </label>
+            <label class="field">
+              <span>رقم الهاتف للعرض</span>
+              <input id="set-phone" class="input" type="text" dir="ltr" placeholder="+20 114 523 7482">
+            </label>
+            <label class="field">
+              <span>البريد الإلكتروني</span>
+              <input id="set-email" class="input" type="email" dir="ltr" placeholder="koura.software@gmail.com">
+            </label>
+            <label class="field">
+              <span>عرض أسعار البداية</span>
+              <select id="set-prices" class="input input--select">
+                <option value="false">مخفي</option>
+                <option value="true">ظاهر</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>الموقع (عربي)</span>
+              <input id="set-loc-ar" class="input" type="text">
+            </label>
+            <label class="field">
+              <span>Location (EN)</span>
+              <input id="set-loc-en" class="input" type="text" dir="ltr">
+            </label>
+            <label class="field field--full">
+              <span>شريط إعلان أعلى الموقع (عربي - اختياري)</span>
+              <input id="set-ann-ar" class="input" type="text" placeholder="اتركه فارغاً للإخفاء">
+            </label>
+            <label class="field field--full">
+              <span>Announcement banner (EN - optional)</span>
+              <input id="set-ann-en" class="input" type="text" dir="ltr" placeholder="Leave empty to hide">
+            </label>
+            <div class="field--full form-actions">
+              <button type="submit" class="btn btn--primary">حفظ الإعدادات</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/admin.js?v=1" defer></script>
+</body>
+</html>

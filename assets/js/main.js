@@ -325,6 +325,33 @@
       return;
     }
 
+    var payload = {
+      name: val('pf-name'),
+      whatsapp: normPhone(val('pf-wa')),
+      project_type: optText('pf-type'),
+      project_size: optText('pf-size'),
+      languages: optText('pf-lang'),
+      details: val('pf-details'),
+      locale: L,
+      page_url: window.location.pathname,
+      website: val('pf-hp') || (form.querySelector('.hp') ? String(form.querySelector('.hp').value || '') : '')
+    };
+
+    if (submitBtn) { submitBtn.setAttribute('aria-busy', 'true'); }
+    /* Save the inquiry to Cloudflare D1 when the API is active; never block WhatsApp. */
+    if (window.fetch) {
+      fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).catch(function () {}).finally(function () {
+        if (submitBtn) { submitBtn.removeAttribute('aria-busy'); }
+      });
+    } else if (submitBtn) {
+      submitBtn.removeAttribute('aria-busy');
+    }
+
     var url = WHATSAPP + '?text=' + encodeURIComponent(buildMessage());
     var win = window.open(url, '_blank');
     if (win) {
