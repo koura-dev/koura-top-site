@@ -1,6 +1,6 @@
 /* KOURA service worker. The version is written at publish time by the admin app,
    so every publish installs a fresh cache and no visitor is left on an old build. */
-const VERSION = '23';
+const VERSION = '24';
 const CACHE = 'koura-' + VERSION;
 const OFFLINE = '/offline';
 const PRECACHE = [
