@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/almarai-arabic-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/style.css?v=29">
+<link rel="stylesheet" href="/assets/css/style.css?v=30">
 <script>document.documentElement.classList.add('js');</script>
 <link rel="manifest" href="/manifest-en.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
@@ -115,7 +115,7 @@
         <p class="legal__meta">KOURA Software Solutions · Last updated 21 December 2026</p>
 
         <h2>1. Who this is with</h2>
-        <p>KOURA Software Solutions, a software company in Egypt. You can reach us at <a href="mailto:koura.software@gmail.com">koura.software@gmail.com</a>.</p>
+        <p>KOURA Software Solutions, a software company in Egypt. You can reach us at <!--email_off--><a href="mailto:koura.software@gmail.com">koura.software@gmail.com</a><!--/email_off-->.</p>
 
         <h2>2. Quotes and scope</h2>
         <p>Every project starts with a written quote: what is included, the fixed price, and the timeline. The price does not move after you accept it unless the scope changes. If the scope changes, we send an updated quote before doing the extra work.</p>
@@ -151,7 +151,7 @@
         <p>These terms follow the law of the Arab Republic of Egypt.</p>
 
         <h2>11. Contact</h2>
-        <p>Email: <a href="mailto:koura.software@gmail.com">koura.software@gmail.com</a><br>WhatsApp: <a href="https://wa.me/201145237482" target="_blank" rel="noopener">+20 114 523 7482</a></p>
+        <p>Email: <!--email_off--><a href="mailto:koura.software@gmail.com">koura.software@gmail.com</a><!--/email_off--><br>WhatsApp: <a href="https://wa.me/201145237482" target="_blank" rel="noopener">+20 114 523 7482</a></p>
 
         <a class="btn btn--dark legal__back" href="/en/">Back to KOURA</a>
       </div>
@@ -161,23 +161,57 @@
 <footer class="site-foot">
   <div class="wrap site-foot__in">
     <div class="foot-brand">
-      <img src="/assets/img/badge-64.png" alt="" width="40" height="40">
-      <div class="foot-brand__txt"><b>KOURA</b><span class="sep" aria-hidden="true"></span><small>Software Solutions</small></div>
+      <a class="foot-brand__link" href="/en/" aria-label="KOURA — home">
+        <img src="/assets/img/badge-64.png" alt="" width="44" height="44" loading="lazy" decoding="async">
+        <span class="foot-brand__txt"><b>KOURA</b><span class="sep" aria-hidden="true"></span><small>Software Solutions</small></span>
+      </a>
+      <p class="foot-brand__tag">Turning Ideas Into Digital Solutions.</p>
+      <div class="foot-social">
+        <a class="foot-ico" href="https://www.facebook.com/share/1Dnbn1jvce/" target="_blank" rel="noopener" aria-label="KOURA on Facebook" title="Facebook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-7.1h2.4l.4-2.9h-2.8V9.2c0-.8.2-1.4 1.5-1.4h1.4V5.2c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.1H8.1v2.9h2.5V21h3z"/></svg></a>
+        <a class="foot-ico" href="https://www.linkedin.com/in/mohmed-koura-56662b423" target="_blank" rel="noopener" aria-label="KOURA on LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.9 8.7H4.2V19h2.7V8.7zM5.5 4.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM19.8 13.5c0-2.6-1.4-3.9-3.3-3.9-1.5 0-2.2.8-2.6 1.4V8.7H11V19h2.7v-5.6c0-1.2.5-1.9 1.5-1.9s1.4.7 1.4 1.9V19h2.7v-5.5z"/></svg></a>
+        <a class="foot-ico" href="https://www.instagram.com/kourasoftware" target="_blank" rel="noopener" aria-label="KOURA on Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="4.2" width="15.6" height="15.6" rx="4.6" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16.7" cy="7.3" r="1.1" fill="currentColor"/></svg></a>
+        <a class="foot-ico" href="https://x.com/kourasoftware" target="_blank" rel="noopener" aria-label="KOURA on X" title="X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.6 4.5h4.2l3.6 4.8 4.1-4.8h2.6l-5.4 6.3 5.9 7.9h-4.2l-3.9-5.2-4.4 5.2H4.4l5.8-6.8L4.6 4.5z"/></svg></a>
+      </div>
     </div>
-    <nav class="foot-links" aria-label="Footer">
-      <a href="/en/#about">About</a>
-      <a href="/en/#services">Services</a>
-      <a href="/en/#work">Work</a>
-      <a href="/en/#contact">Contact</a>
-      <a href="/en/founder/">CEO</a>
-      <a href="/en/privacy/">Privacy Policy</a>
-      <a href="/en/terms/">Terms of Service</a>
-      <a href="/ar/terms/" hreflang="ar" lang="ar">العربية</a>
+    <nav class="foot-col" aria-label="Site">
+      <h4>Site</h4>
+      <ul>
+        <li><a href="/en/#about">About</a></li>
+        <li><a href="/en/#services">Services</a></li>
+        <li><a href="/en/#work">Work</a></li>
+        <li><a href="/en/#contact">Contact</a></li>
+      </ul>
     </nav>
-    <div class="foot-tag">
-      <span>© 2026 KOURA (قوره للبرمجيات) — koura.top | Custom Software &amp; Apps in Egypt</span>
-      <em>Turning Ideas Into Digital Solutions.</em>
-    </div>
+    <nav class="foot-col" aria-label="Services">
+      <h4>Services</h4>
+      <ul>
+        <li><a href="/en/web-development/">Web Development</a></li>
+        <li><a href="/en/mobile-apps/">Mobile Apps</a></li>
+        <li><a href="/en/custom-software/">Custom Software</a></li>
+        <li><a href="/en/ui-ux-design/">UI/UX Design</a></li>
+        <li><a href="/en/maintenance-support/">Maintenance &amp; Support</a></li>
+      </ul>
+    </nav>
+    <nav class="foot-col" aria-label="Company">
+      <h4>Company</h4>
+      <ul>
+        <li><a href="/en/qoura/">Qoura</a></li>
+        <li><a href="/en/blog/">Blog</a></li>
+        <li><a href="/en/founder/">CEO</a></li>
+      </ul>
+    </nav>
+    <nav class="foot-col" aria-label="Legal">
+      <h4>Legal</h4>
+      <ul>
+        <li><a href="/en/privacy/">Privacy Policy</a></li>
+        <li><a href="/en/terms/">Terms of Service</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="wrap foot-bottom">
+    <span>© 2026 KOURA (قوره للبرمجيات) — koura.top</span>
+    <span class="foot-bottom__tag">Custom Software &amp; Apps in Egypt</span>
+    <a class="foot-lang" href="/ar/terms/" hreflang="ar" lang="ar">العربية</a>
   </div>
 </footer>
 <script src="/assets/js/main.js?v=27" defer></script>
