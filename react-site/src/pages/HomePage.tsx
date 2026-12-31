@@ -379,8 +379,8 @@ export function HomePage() {
       <section className="py-12 md:py-16">
         <div className="container-koura">
           <Tilt3DCard intensity={5} className="glass-panel overflow-hidden rounded-[1.75rem] p-6 md:p-10">
-            <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-orange-500/22 blur-3xl" aria-hidden="true" />
-            <div className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-amber-600/22 blur-3xl" aria-hidden="true" />
+            <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-orange-500/22 blur-3xl" style={{ position: 'absolute' }} aria-hidden="true" />
+            <div className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-amber-600/22 blur-3xl" style={{ position: 'absolute' }} aria-hidden="true" />
             <div className="tilt-3d-inner relative z-10 grid items-center gap-5 lg:grid-cols-[1fr_auto]">
               <div>
                 <p className="mb-2.5 text-[11px] font-black uppercase tracking-[0.18em] text-amber-400">
