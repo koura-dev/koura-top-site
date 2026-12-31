@@ -39,7 +39,7 @@ export function ArticleAdSlot() {
       })
       return
     }
-    if (!document.querySelector(`script[src="${ADSENSE_SRC}"]`)) {
+    if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
       const script = document.createElement('script')
       script.src = ADSENSE_SRC
       script.async = true
