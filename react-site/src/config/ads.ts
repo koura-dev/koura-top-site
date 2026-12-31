@@ -15,8 +15,8 @@ export type ArticleAdConfig = {
 }
 
 export const articleAd: ArticleAdConfig = {
-  client: 'ca-pub-0000000000000000',
-  slot: '1234567890',
+  client: '',
+  slot: '',
   snippet: '',
   reservedHeight: { mobile: 250, desktop: 280 },
   showOnMobile: false,
