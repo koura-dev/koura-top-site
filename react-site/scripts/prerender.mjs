@@ -21,9 +21,6 @@ const routes = [
   ['/ar/educational-platform/', 'تصميم منصة تعليمية للمدرسين في مصر | KOURA', 'منصات دروس أونلاين للمدرسين والسناتر في مصر.'],
   ['/ar/qoura/', 'برنامج إدارة جيم في مصر | Qoura من KOURA', 'برنامج لإدارة الجيم والصالات الرياضية يعمل بدون إنترنت.'],
   ['/ar/blog/', 'مدونة KOURA | البرمجيات والمواقع للشركات في مصر', 'مقالات عملية من KOURA عن البرمجيات والمواقع وتطبيقات الأعمال.'],
-  ['/ar/blog/custom-software-egypt/', 'ليه شركتك في مصر ممكن تحتاج نظام مخصص؟ | KOURA', 'دليل عملي لاختيار القالب الجاهز أو النظام المخصص للشركة.'],
-  ['/ar/blog/gym-management-software/', 'برنامج إدارة جيم في مصر: إزاي تختار النظام؟ | KOURA', 'دليل عملي لاختيار برنامج إدارة جيم مناسب.'],
-  ['/ar/blog/website-cost-egypt/', 'تكلفة تصميم موقع شركة في مصر | KOURA', 'شرح عوامل تكلفة موقع الشركة من النطاق والتصميم والتكاملات والاختبار.'],
   ['/ar/founder/', 'محمد قوره، المدير التنفيذي في KOURA | برمجيات في مصر', 'تعرف على محمد قوره، المدير التنفيذي في KOURA، شركة البرمجيات المصرية التي تبني المواقع والتطبيقات والأنظمة المخصصة.'],
   ['/ar/privacy/', 'سياسة الخصوصية لموقع koura.top | KOURA', 'بيانات استخدام موقع KOURA عند إرسال طلبات التواصل.'],
   ['/ar/terms/', 'شروط التعاقد مع KOURA | خدمات البرمجيات في مصر', 'شروط التعاقد للخدمات البرمجية وعرض الأسعار والتسليم والملكية والدعم.'],
@@ -39,9 +36,49 @@ const routes = [
   ['/en/blog/', 'Insights | KOURA', 'Practical articles on websites, mobile apps and custom business software in Egypt.'],
 ]
 
+// Articles come from the live database so a post written in the admin gets a real
+// prerendered page and a sitemap entry at the next build, instead of a 404.
+const FALLBACK_ARTICLES = [
+  ['/ar/blog/custom-software-egypt/', 'ليه شركتك في مصر ممكن تحتاج نظام مخصص؟ | KOURA', 'دليل عملي لاختيار القالب الجاهز أو النظام المخصص للشركة.'],
+  ['/ar/blog/gym-management-software/', 'برنامج إدارة جيم في مصر: إزاي تختار النظام؟ | KOURA', 'دليل عملي لاختيار برنامج إدارة جيم مناسب.'],
+  ['/ar/blog/website-cost-egypt/', 'تكلفة تصميم موقع شركة في مصر | KOURA', 'شرح عوامل تكلفة موقع الشركة من النطاق والتصميم والتكاملات والاختبار.'],
+]
+
+let dbPosts = []
+try {
+  const apiBase = process.env.KOURA_API || SITE_URL
+  const res = await fetch(`${apiBase}/api/public/posts`, { headers: { accept: 'application/json' } })
+  if (res.ok) {
+    const data = await res.json()
+    dbPosts = (data.posts || []).filter((post) => post && post.slug && post.title_ar)
+  } else {
+    console.warn(`Posts API returned ${res.status}; using the static article list.`)
+  }
+} catch (error) {
+  console.warn('Could not reach the posts API; using the static article list.', error.message)
+}
+
+if (!dbPosts.length) {
+  routes.push(...FALLBACK_ARTICLES)
+} else {
+  for (const post of dbPosts) {
+    routes.push([
+      `/ar/blog/${post.slug}/`,
+      `${post.title_ar} | KOURA`,
+      (post.excerpt_ar || post.title_ar || '').slice(0, 200),
+    ])
+  }
+}
+
+const postByRoute = new Map(dbPosts.map((post) => [`/ar/blog/${post.slug}/`, post]))
+
 for (const [route, title, description] of routes) {
   const isEn = route.startsWith('/en/')
-  const appHtml = serverModule.render(route)
+  const post = postByRoute.get(route) || null
+  const appHtml = serverModule.render(route, post)
+  const seed = post
+    ? `<script>window.__KOURA_POST__=${JSON.stringify(post).replace(/</g, '\\u003c')}</script>`
+    : ''
   const canonical = `${SITE_URL}${route}`
   const arUrl = `${SITE_URL}${isEn ? route.replace(/^\/en\//, '/ar/') : route}`
   const enUrl = `${SITE_URL}${isEn ? route : route.replace(/^\/ar\//, '/en/')}`
@@ -111,7 +148,7 @@ for (const [route, title, description] of routes) {
 
   const html = template
     .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
-    .replace('<!--app-html-->', appHtml)
+    .replace('<!--app-html-->', `${seed}${appHtml}`)
     .replace('</head>', `${head}\n</head>`)
 
   const output = path.join(dist, route)
@@ -125,4 +162,20 @@ await fs.copyFile(path.join(root, '..', '_redirects'), path.join(dist, '_redirec
 await fs.mkdir(path.join(dist, 'admin'), { recursive: true })
 await fs.writeFile(path.join(dist, 'admin', 'index.html'), template)
 
+// Sitemap built from the same list as the pages, so it cannot drift from what exists.
+const today = new Date().toISOString().slice(0, 10)
+const sitemapEntries = routes
+  .filter(([route]) => !route.startsWith('/en/'))
+  .map(([route]) => {
+    const post = postByRoute.get(route)
+    const lastmod = post?.published_at || today
+    const priority = route === '/ar/' ? '1.0' : post ? '0.7' : '0.8'
+    return `  <url><loc>${SITE_URL}${route}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>${priority}</priority></url>`
+  })
+await fs.writeFile(
+  path.join(dist, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries.join('\n')}\n</urlset>\n`,
+)
+
 console.log(`Prerendered ${routes.length} routes with full SEO & JSON-LD`)
+console.log(`Sitemap: ${sitemapEntries.length} URLs (${dbPosts.length} articles from the database)`)

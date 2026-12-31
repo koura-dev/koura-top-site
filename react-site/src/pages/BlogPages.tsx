@@ -102,17 +102,36 @@ function parseContentBlocks(raw: string): Array<{ kind: 'h2' | 'p'; text: string
     )
 }
 
+export type DynamicPost = {
+  slug?: string
+  title_ar: string
+  excerpt_ar?: string
+  content_ar?: string
+  cover_url?: string
+}
+
+// The prerender step knows the post before it renders, so it hands it in here.
+// The same object is embedded in the HTML, which keeps hydration identical.
+let prerenderSeed: DynamicPost | null = null
+
+export function setPrerenderPost(post: DynamicPost | null) {
+  prerenderSeed = post
+}
+
+function initialPost(slug?: string): DynamicPost | null {
+  if (prerenderSeed && (!prerenderSeed.slug || prerenderSeed.slug === slug)) return prerenderSeed
+  if (typeof window === 'undefined') return null
+  const embedded = (window as unknown as { __KOURA_POST__?: DynamicPost }).__KOURA_POST__
+  if (embedded && (!embedded.slug || embedded.slug === slug)) return embedded
+  return null
+}
+
 export function BlogArticlePage() {
   const location = useLocation()
   const { slug } = useParams()
   const staticArticle = articleCopy[location.pathname]
-  const [dynamicPost, setDynamicPost] = useState<{
-    title_ar: string
-    excerpt_ar?: string
-    content_ar?: string
-    cover_url?: string
-  } | null>(null)
-  const [loaded, setLoaded] = useState(Boolean(staticArticle))
+  const [dynamicPost, setDynamicPost] = useState<DynamicPost | null>(() => initialPost(slug))
+  const [loaded, setLoaded] = useState(Boolean(staticArticle) || Boolean(initialPost(slug)))
 
   useEffect(() => {
     if (!slug) return

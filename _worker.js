@@ -20,6 +20,19 @@ const PBKDF2_ITERATIONS = 100000;
 const ALLOWED_STATUSES = new Set(['new', 'contacted', 'won', 'archived']);
 const ALLOWED_PUBLISH_STATUSES = new Set(['draft', 'published']);
 
+// A published post needs a rebuild to become a real page and a sitemap entry,
+// so the admin triggers the Pages deploy hook after it changes a post.
+function triggerRebuild(env, ctx, reason) {
+  const hook = env && env.DEPLOY_HOOK_URL;
+  if (!hook) return;
+  const call = fetch(hook, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ source: 'koura-admin', reason, at: new Date().toISOString() }),
+  }).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(call);
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   const headers = new Headers({
     'content-type': 'application/json; charset=utf-8',
@@ -217,7 +230,7 @@ async function ensureExtraSchema(db) {
   }
 }
 
-async function handleApi(request, env, url) {
+async function handleApi(request, env, url, ctx) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
   const db = env.DB;
@@ -655,6 +668,7 @@ async function handleApi(request, env, url) {
           .run();
         const post = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(res.meta?.last_row_id).first();
         await logAudit(db, user.id, 'create', 'blog_post', slug);
+        if (status === 'published') triggerRebuild(env, ctx, `post:${slug}`);
         return json({ ok: true, post }, 201);
       } catch {
         return json({ error: 'هذا الرابط (slug) مستخدم بالفعل.' }, 409);
@@ -694,11 +708,13 @@ async function handleApi(request, env, url) {
           .run();
         const updated = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(id).first();
         await logAudit(db, user.id, 'update', 'blog_post', updated.slug);
+        triggerRebuild(env, ctx, `post:${updated.slug}`);
         return json({ ok: true, post: updated });
       }
       if (method === 'DELETE') {
         await db.prepare('DELETE FROM blog_posts WHERE id = ?').bind(id).run();
         await logAudit(db, user.id, 'delete', 'blog_post', `#${id}`);
+        triggerRebuild(env, ctx, `post-deleted:${id}`);
         return json({ ok: true });
       }
     }
@@ -779,11 +795,11 @@ async function serveMedia(env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith('/api/')) {
-      return handleApi(request, env, url);
+      return handleApi(request, env, url, ctx);
     }
 
     if (url.pathname.startsWith('/media/')) {
@@ -806,7 +822,21 @@ export default {
       });
     }
 
-    const res = await env.ASSETS.fetch(request);
+    let res = await env.ASSETS.fetch(request);
+
+    // A post written in the admin has no prerendered file until the next build.
+    // Serve the blog shell so the client router loads it instead of a 404.
+    if (res.status === 404 && /^\/ar\/blog\/[^/]+\/?$/.test(url.pathname)) {
+      const shell = await env.ASSETS.fetch(new URL('/ar/blog/index.html', url.origin));
+      if (shell.ok) {
+        const h = new Headers(shell.headers);
+        h.set('content-type', 'text/html; charset=utf-8');
+        h.set('cache-control', 'public, max-age=60');
+        h.delete('content-length');
+        res = new Response(shell.body, { status: 200, headers: h });
+      }
+    }
+
     const t = TYPES[url.pathname];
     if (t) {
       const h = new Headers(res.headers);
