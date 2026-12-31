@@ -376,17 +376,17 @@ export function HomePage() {
       </section>
 
       {/* ===== CTA Banner ===== */}
-      <section className="py-20 md:py-28">
+      <section className="py-12 md:py-16">
         <div className="container-koura">
-          <Tilt3DCard intensity={5} className="glass-panel overflow-hidden rounded-[2rem] p-8 md:p-14">
+          <Tilt3DCard intensity={5} className="glass-panel overflow-hidden rounded-[1.75rem] p-6 md:p-10">
             <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-orange-500/22 blur-3xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-amber-600/22 blur-3xl" aria-hidden="true" />
-            <div className="tilt-3d-inner relative z-10 grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+            <div className="tilt-3d-inner relative z-10 grid items-center gap-5 lg:grid-cols-[1fr_auto]">
               <div>
-                <p className="mb-4 text-xs font-black uppercase tracking-[0.18em] text-amber-400">
+                <p className="mb-2.5 text-[11px] font-black uppercase tracking-[0.18em] text-amber-400">
                   {isEnglish ? 'Start a conversation' : 'ابدأ النقاش في مشروعك'}
                 </p>
-                <h2 className="display-font gradient-text max-w-4xl text-balance text-3xl font-extrabold md:text-5xl">
+                <h2 className="display-font gradient-text max-w-2xl text-balance text-2xl font-extrabold leading-snug md:text-4xl">
                   {isEnglish ? 'Let’s turn the requirement into a reliable system.' : 'حوّل الفكرة إلى نظام برمجي موثوق.'}
                 </h2>
               </div>
