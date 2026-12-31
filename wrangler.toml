@@ -1,0 +1,10 @@
+name = "koura-top-site"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "."
+
+# Cloudflare D1 binding for the in-site admin panel (/admin).
+# Applied to the koura-site Pages project on every deployment.
+[[d1_databases]]
+binding = "DB"
+database_name = "koura-db"
+database_id = "6919def4-4e62-41a0-8804-4c67c0d194d6"

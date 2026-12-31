@@ -1,0 +1,10 @@
+/ /ar/ 301
+/ar /ar/ 301
+/en /ar/ 301
+/en/* /ar/:splat 301
+/founder /ar/founder/ 301
+/founder-ar /ar/founder/ 301
+/privacy /ar/privacy/ 301
+/privacy-ar /ar/privacy/ 301
+/terms /ar/terms/ 301
+/terms-ar /ar/terms/ 301
