@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Send } from 'lucide-react'
@@ -29,7 +29,7 @@ export function InquiryForm() {
       project_size: 'متوسط',
       languages: 'العربية فقط',
       details,
-      locale: 'ar',
+      locale: isEnglish ? 'en' : 'ar',
       page_url: window.location.pathname,
       website: '',
     }
@@ -47,32 +47,54 @@ export function InquiryForm() {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-sm border border-white/10 bg-[#0e1524] p-5 text-white md:p-7" noValidate>
+    <form onSubmit={submit} className="glass-panel grid gap-4 rounded-3xl p-6 text-white md:p-8" noValidate>
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="grid gap-2 text-sm font-bold">
+        <label className="grid gap-2 text-sm font-bold text-stone-200">
           {isEnglish ? 'Name' : 'الاسم'}
-          <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="h-12 border border-white/15 bg-[#0a1020] px-3" />
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoComplete="name"
+            className="h-12 rounded-xl border border-white/15 bg-[#100c0a]/80 px-4 text-white outline-none transition focus:border-orange-400"
+          />
         </label>
-        <label className="grid gap-2 text-sm font-bold">
+        <label className="grid gap-2 text-sm font-bold text-stone-200">
           {isEnglish ? 'WhatsApp number' : 'رقم واتساب'}
-          <input value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" inputMode="tel" className="h-12 border border-white/15 bg-[#0a1020] px-3" />
+          <input
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            autoComplete="tel"
+            inputMode="tel"
+            className="h-12 rounded-xl border border-white/15 bg-[#100c0a]/80 px-4 text-white outline-none transition focus:border-orange-400"
+          />
         </label>
       </div>
-      <label className="grid gap-2 text-sm font-bold">
+      <label className="grid gap-2 text-sm font-bold text-stone-200">
         {isEnglish ? 'Project type' : 'نوع المشروع'}
-        <select value={projectType} onChange={(event) => setProjectType(event.target.value)} className="h-12 border border-white/15 bg-[#0a1020] px-3">
+        <select
+          value={projectType}
+          onChange={(event) => setProjectType(event.target.value)}
+          className="h-12 rounded-xl border border-white/15 bg-[#100c0a]/80 px-4 text-white outline-none transition focus:border-orange-400"
+        >
           {(isEnglish
             ? ['Website', 'Online store', 'Mobile app', 'Custom system', 'UI/UX design', 'Maintenance & support']
             : ['موقع إلكتروني', 'متجر إلكتروني', 'تطبيق موبايل', 'نظام مخصص', 'تصميم واجهات', 'صيانة ودعم']
-          ).map((item) => <option key={item}>{item}</option>)}
+          ).map((item) => (
+            <option key={item} className="bg-[#17110e]">{item}</option>
+          ))}
         </select>
       </label>
-      <label className="grid gap-2 text-sm font-bold">
+      <label className="grid gap-2 text-sm font-bold text-stone-200">
         {isEnglish ? 'Project details' : 'تفاصيل المشروع'}
-        <textarea value={details} onChange={(event) => setDetails(event.target.value)} rows={4} className="border border-white/15 bg-[#0a1020] p-3" />
+        <textarea
+          value={details}
+          onChange={(event) => setDetails(event.target.value)}
+          rows={4}
+          className="rounded-xl border border-white/15 bg-[#100c0a]/80 p-4 text-white outline-none transition focus:border-orange-400"
+        />
       </label>
-      {message && <p role="alert" className="text-sm text-[#ff9080]">{message}</p>}
-      <button type="submit" className="flex h-12 items-center justify-center gap-2 bg-koura-orange font-extrabold text-koura-ink">
+      {message && <p role="alert" className="text-sm font-bold text-rose-400">{message}</p>}
+      <button type="submit" className="koura-primary w-full">
         {isEnglish ? 'Send project' : 'أرسل المشروع'}
         <Send size={18} />
       </button>

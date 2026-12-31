@@ -13,8 +13,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#0A0E19",
-  "theme_color": "#0A0E19",
+  "background_color": "#09090D",
+  "theme_color": "#FF6B00",
   "categories": [
     "business",
     "productivity"
@@ -46,11 +46,7 @@
     },
     {
       "name": "تواصل",
-      "url": "/ar#contact"
-    },
-    {
-      "name": "المؤسس",
-      "url": "/ar/founder/"
+      "url": "/ar/contact/"
     }
   ]
 }

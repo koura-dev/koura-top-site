@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Download, RefreshCw, Search } from 'lucide-react'
+import { Download, ExternalLink, RefreshCw, Search } from 'lucide-react'
 import { api } from '../../services/api'
 
 type Inquiry = {
@@ -20,10 +20,37 @@ type Post = {
   id: number
   slug: string
   title_ar: string
+  title_en?: string
   excerpt_ar: string
+  excerpt_en?: string
+  content_ar?: string
+  content_en?: string
+  cover_url?: string
   status: 'draft' | 'published'
   published_at?: string
 }
+
+type Project = {
+  id: number
+  slug: string
+  name: string
+  name_en?: string
+  category_ar: string
+  category_en?: string
+  description_ar: string
+  description_en?: string
+  image_url?: string
+  live_url?: string
+  tech?: string
+  status: 'draft' | 'published'
+  sort_order?: number
+}
+
+const inputCls =
+  'h-11 rounded-xl border border-white/15 bg-[#100c0a] px-3 text-sm text-white outline-none transition focus:border-orange-400'
+const textareaCls =
+  'rounded-xl border border-white/15 bg-[#100c0a] p-3 text-sm text-white outline-none transition focus:border-orange-400'
+const cardCls = 'rounded-2xl border border-orange-400/15 bg-[#14100e] p-5'
 
 export function OverviewTab() {
   const [data, setData] = useState<any>(null)
@@ -32,15 +59,49 @@ export function OverviewTab() {
   const stats = data?.stats || {}
   return (
     <div className="grid gap-6">
-      <div className="flex justify-end"><button onClick={load} className="flex h-10 items-center gap-2 border border-white/15 px-3 text-sm"><RefreshCw size={15} />تحديث</button></div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[['إجمالي الطلبات', stats.totalInquiries || 0], ['طلبات جديدة', stats.newInquiries || 0], ['مقالات منشورة', stats.publishedPosts || 0], ['مسودات', stats.draftPosts || 0]].map(([label, value]) => (
-          <div key={String(label)} className="border border-white/10 bg-[#0d1423] p-5"><span className="text-sm text-white/55">{label}</span><b className="mt-3 block text-3xl">{value}</b></div>
+      <div className="flex justify-end">
+        <button onClick={load} className="flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3.5 text-sm font-bold transition hover:border-orange-400/50 hover:text-orange-300">
+          <RefreshCw size={15} />تحديث
+        </button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[
+          ['إجمالي الطلبات', stats.totalInquiries || 0],
+          ['طلبات جديدة', stats.newInquiries || 0],
+          ['مشاريع منشورة', stats.publishedProjects || 0],
+          ['مسودات مشاريع', stats.draftProjects || 0],
+          ['مقالات منشورة', stats.publishedPosts || 0],
+          ['مسودات مقالات', stats.draftPosts || 0],
+        ].map(([label, value]) => (
+          <div key={String(label)} className={cardCls}>
+            <span className="text-sm text-stone-400">{label}</span>
+            <b className="gradient-text-orange mt-3 block text-3xl font-extrabold">{value}</b>
+          </div>
         ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="border border-white/10 bg-[#0d1423] p-5"><h2 className="mb-4 font-extrabold">أحدث الطلبات</h2>{data?.recentInquiries?.length ? data.recentInquiries.map((item: any) => <div key={item.id} className="border-b border-white/8 py-3">{item.name}</div>) : <p className="text-sm text-white/50">لا توجد طلبات بعد.</p>}</section>
-        <section className="border border-white/10 bg-[#0d1423] p-5"><h2 className="mb-4 font-extrabold">آخر النشاطات</h2>{data?.recentLogs?.length ? data.recentLogs.map((item: any) => <div key={item.id} className="border-b border-white/8 py-3 text-sm">{item.action} · {item.entity}</div>) : <p className="text-sm text-white/50">لا يوجد نشاط مسجل بعد.</p>}</section>
+        <section className={cardCls}>
+          <h2 className="mb-4 font-extrabold text-white">أحدث الطلبات</h2>
+          {data?.recentInquiries?.length
+            ? data.recentInquiries.map((item: any) => (
+                <div key={item.id} className="flex items-center justify-between border-b border-white/8 py-3 text-sm">
+                  <span className="font-bold text-white">{item.name}</span>
+                  <span className="text-xs text-orange-300">{item.project_type || item.status}</span>
+                </div>
+              ))
+            : <p className="text-sm text-stone-500">لا توجد طلبات بعد.</p>}
+        </section>
+        <section className={cardCls}>
+          <h2 className="mb-4 font-extrabold text-white">آخر النشاطات</h2>
+          {data?.recentLogs?.length
+            ? data.recentLogs.map((item: any) => (
+                <div key={item.id} className="border-b border-white/8 py-3 text-sm text-stone-300">
+                  <span className="font-bold text-orange-300">{item.action}</span> · {item.entity}
+                  {item.detail ? <span className="text-stone-500"> ({item.detail})</span> : null}
+                </div>
+              ))
+            : <p className="text-sm text-stone-500">لا يوجد نشاط مسجل بعد.</p>}
+        </section>
       </div>
     </div>
   )
@@ -98,10 +159,10 @@ export function InquiriesTab() {
     <div className="grid gap-5">
       <div className="grid gap-3 md:grid-cols-[1fr_220px_auto]">
         <label className="relative">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40" size={16} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && load()} className="h-11 w-full border border-white/10 bg-[#0d1423] pr-10 pl-3" placeholder="ابحث بالاسم أو واتساب أو نوع المشروع" />
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-500" size={16} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && load()} className={`${inputCls} w-full pr-10`} placeholder="ابحث بالاسم أو واتساب أو نوع المشروع" />
         </label>
-        <select value={status} onChange={(event) => { setStatus(event.target.value); }} className="h-11 border border-white/10 bg-[#0d1423] px-3">
+        <select value={status} onChange={(event) => setStatus(event.target.value)} className={inputCls}>
           <option value="">كل الحالات</option>
           <option value="new">جديد</option>
           <option value="contacted">قيد المتابعة</option>
@@ -109,16 +170,16 @@ export function InquiriesTab() {
           <option value="archived">مؤرشف</option>
         </select>
         <div className="flex gap-2">
-          <button onClick={load} className="h-11 border border-white/15 px-4">بحث</button>
-          <button onClick={exportCsv} className="flex h-11 items-center gap-2 border border-white/15 px-4"><Download size={16} />تصدير CSV</button>
+          <button onClick={load} className="h-11 rounded-xl border border-white/15 px-4 text-sm font-bold hover:border-orange-400/50">بحث</button>
+          <button onClick={exportCsv} className="flex h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-bold hover:border-orange-400/50"><Download size={16} />تصدير CSV</button>
         </div>
       </div>
-      {message && <p role="alert" className="text-sm text-red-300">{message}</p>}
+      {message && <p role="alert" className="text-sm text-rose-300">{message}</p>}
       <div className="grid gap-3">
         {items.map((item) => (
           <InquiryCard key={item.id} item={item} onUpdate={update} onRemove={remove} />
         ))}
-        {!items.length && <p className="border border-white/10 p-6 text-center text-sm text-white/45">لا توجد طلبات مطابقة.</p>}
+        {!items.length && <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-stone-500">لا توجد طلبات مطابقة.</p>}
       </div>
     </div>
   )
@@ -128,26 +189,194 @@ function InquiryCard({ item, onUpdate, onRemove }: { item: Inquiry; onUpdate: (i
   const [status, setStatus] = useState(item.status)
   const [notes, setNotes] = useState(item.notes || '')
   return (
-    <article className="border border-white/10 bg-[#0d1423] p-5">
+    <article className={cardCls}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="font-extrabold">{item.name}</h2><p className="mt-1 text-sm text-white/50" dir="ltr">{item.whatsapp}</p></div>
-        <span className="border border-white/15 px-3 py-1 text-xs">{item.status}</span>
+        <div><h2 className="font-extrabold text-white">{item.name}</h2><p className="mt-1 text-sm text-stone-400" dir="ltr">{item.whatsapp}</p></div>
+        <span className="rounded-full border border-orange-400/35 bg-orange-500/10 px-3 py-1 text-xs font-bold text-orange-300">{item.status}</span>
       </div>
-      <div className="mt-4 grid gap-2 text-sm text-white/65 md:grid-cols-3">
+      <div className="mt-4 grid gap-2 text-sm text-stone-300 md:grid-cols-3">
         <span>النوع: {item.project_type || '—'}</span>
         <span>الحجم: {item.project_size || '—'}</span>
         <span>اللغات: {item.languages || '—'}</span>
       </div>
-      {item.details && <p className="mt-3 text-sm leading-7 text-white/70">{item.details}</p>}
+      {item.details && <p className="mt-3 text-sm leading-7 text-stone-300">{item.details}</p>}
       <div className="mt-4 grid gap-3 md:grid-cols-[180px_1fr_auto_auto]">
-        <select value={status} onChange={(event) => setStatus(event.target.value as Inquiry['status'])} className="h-10 border border-white/10 bg-[#090f1c] px-3">
+        <select value={status} onChange={(event) => setStatus(event.target.value as Inquiry['status'])} className={inputCls}>
           <option value="new">جديد</option><option value="contacted">قيد المتابعة</option><option value="won">تم الاتفاق</option><option value="archived">مؤرشف</option>
         </select>
-        <input value={notes} onChange={(event) => setNotes(event.target.value)} className="h-10 border border-white/10 bg-[#090f1c] px-3" placeholder="ملاحظة داخلية" />
-        <button onClick={() => onUpdate(item, status, notes)} className="h-10 bg-koura-orange px-4 font-bold text-koura-ink">حفظ</button>
-        <button onClick={() => onRemove(item.id)} className="h-10 border border-red-400/30 px-4 text-red-200">حذف</button>
+        <input value={notes} onChange={(event) => setNotes(event.target.value)} className={inputCls} placeholder="ملاحظة داخلية" />
+        <button onClick={() => onUpdate(item, status, notes)} className="h-11 rounded-xl bg-orange-500 px-5 text-sm font-extrabold text-white hover:bg-orange-400">حفظ</button>
+        <button onClick={() => onRemove(item.id)} className="h-11 rounded-xl border border-rose-400/30 px-4 text-sm text-rose-200 hover:bg-rose-500/15">حذف</button>
       </div>
     </article>
+  )
+}
+
+export function ProjectsTab() {
+  const [projects, setProjects] = useState<Project[]>([])
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [name, setName] = useState('')
+  const [nameEn, setNameEn] = useState('')
+  const [slug, setSlug] = useState('')
+  const [categoryAr, setCategoryAr] = useState('')
+  const [categoryEn, setCategoryEn] = useState('')
+  const [descriptionAr, setDescriptionAr] = useState('')
+  const [descriptionEn, setDescriptionEn] = useState('')
+  const [imageUrl, setImageUrl] = useState('')
+  const [liveUrl, setLiveUrl] = useState('')
+  const [tech, setTech] = useState('')
+  const [sortOrder, setSortOrder] = useState('0')
+  const [status, setStatus] = useState<'draft' | 'published'>('published')
+  const [message, setMessage] = useState('')
+
+  const load = async () => {
+    try {
+      const data = await api<{ projects: Project[] }>('/api/admin/projects')
+      setProjects(data.projects)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر تحميل المشاريع.')
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const reset = () => {
+    setEditingId(null)
+    setName('')
+    setNameEn('')
+    setSlug('')
+    setCategoryAr('')
+    setCategoryEn('')
+    setDescriptionAr('')
+    setDescriptionEn('')
+    setImageUrl('')
+    setLiveUrl('')
+    setTech('')
+    setSortOrder('0')
+    setStatus('published')
+  }
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    try {
+      await api(editingId ? `/api/admin/projects/${editingId}` : '/api/admin/projects', {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify({
+          name,
+          name_en: nameEn,
+          slug,
+          category_ar: categoryAr,
+          category_en: categoryEn,
+          description_ar: descriptionAr,
+          description_en: descriptionEn,
+          image_url: imageUrl,
+          live_url: liveUrl,
+          tech,
+          sort_order: Number(sortOrder) || 0,
+          status,
+        }),
+      })
+      reset()
+      await load()
+      setMessage('تم حفظ المشروع ونشره بنجاح.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر حفظ المشروع.')
+    }
+  }
+
+  const edit = (p: Project) => {
+    setEditingId(p.id)
+    setName(p.name)
+    setNameEn(p.name_en || '')
+    setSlug(p.slug)
+    setCategoryAr(p.category_ar || '')
+    setCategoryEn(p.category_en || '')
+    setDescriptionAr(p.description_ar || '')
+    setDescriptionEn(p.description_en || '')
+    setImageUrl(p.image_url || '')
+    setLiveUrl(p.live_url || '')
+    setTech(p.tech || '')
+    setSortOrder(String(p.sort_order ?? 0))
+    setStatus(p.status)
+  }
+
+  const togglePublish = async (p: Project) => {
+    const next = p.status === 'published' ? 'draft' : 'published'
+    await api(`/api/admin/projects/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) })
+    await load()
+  }
+
+  const remove = async (id: number) => {
+    if (!window.confirm('هل تريد حذف هذا المشروع؟')) return
+    await api(`/api/admin/projects/${id}`, { method: 'DELETE' })
+    await load()
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[440px_1fr]">
+      <form onSubmit={save} className={`${cardCls} grid h-fit gap-3`}>
+        <h2 className="mb-1 text-lg font-extrabold text-white">{editingId ? 'تعديل المشروع' : 'نشر مشروع جديد'}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input value={name} onChange={(e) => setName(e.target.value)} required className={inputCls} placeholder="اسم المشروع (عربي)" />
+          <input value={nameEn} onChange={(e) => setNameEn(e.target.value)} dir="ltr" className={inputCls} placeholder="Project name (EN)" />
+        </div>
+        <input value={slug} onChange={(e) => setSlug(e.target.value)} required dir="ltr" className={inputCls} placeholder="project-slug" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input value={categoryAr} onChange={(e) => setCategoryAr(e.target.value)} className={inputCls} placeholder="التصنيف (عربي)" />
+          <input value={categoryEn} onChange={(e) => setCategoryEn(e.target.value)} dir="ltr" className={inputCls} placeholder="Category (EN)" />
+        </div>
+        <textarea value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} rows={3} className={textareaCls} placeholder="وصف المشروع بالعربية" />
+        <textarea value={descriptionEn} onChange={(e) => setDescriptionEn(e.target.value)} dir="ltr" rows={2} className={textareaCls} placeholder="Project description (EN)" />
+        <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} dir="ltr" className={inputCls} placeholder="رابط الصورة (مثال: /assets/img/project.png)" />
+        <input value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} dir="ltr" className={inputCls} placeholder="رابط المشروع (https://... أو /ar/qoura/)" />
+        <input value={tech} onChange={(e) => setTech(e.target.value)} dir="ltr" className={inputCls} placeholder="React, TypeScript, Cloudflare" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <select value={status} onChange={(e) => setStatus(e.target.value as 'draft' | 'published')} className={inputCls}>
+            <option value="published">منشور</option>
+            <option value="draft">مسودة</option>
+          </select>
+          <input value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} type="number" className={inputCls} placeholder="الترتيب (0)" />
+        </div>
+        <div className="flex gap-2 pt-1">
+          <button className="h-11 flex-1 rounded-xl bg-orange-500 text-sm font-extrabold text-white transition hover:bg-orange-400">
+            {editingId ? 'حفظ التعديلات' : 'نشر المشروع'}
+          </button>
+          {editingId && <button type="button" onClick={reset} className="h-11 rounded-xl border border-white/15 px-4 text-sm">إلغاء</button>}
+        </div>
+      </form>
+
+      <div className="grid content-start gap-3">
+        {message && <p className="rounded-xl border border-orange-400/25 bg-orange-500/10 px-4 py-2.5 text-sm text-orange-200">{message}</p>}
+        {projects.map((p) => (
+          <article key={p.id} className={cardCls}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-extrabold text-white">{p.name}</h3>
+                <p className="mt-1 text-xs text-stone-400">{p.category_ar} · <span dir="ltr">{p.slug}</span></p>
+              </div>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${p.status === 'published' ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-300' : 'border border-white/15 bg-white/5 text-stone-400'}`}>
+                {p.status === 'published' ? 'منشور' : 'مسودة'}
+              </span>
+            </div>
+            {p.description_ar && <p className="mt-3 text-sm leading-7 text-stone-300">{p.description_ar}</p>}
+            {p.tech && <p className="mt-2 text-xs text-orange-300" dir="ltr">{p.tech}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button onClick={() => edit(p)} className="h-9 rounded-xl border border-white/15 px-3 text-sm font-bold hover:border-orange-400/50">تعديل</button>
+              <button onClick={() => togglePublish(p)} className="h-9 rounded-xl border border-orange-400/35 bg-orange-500/10 px-3 text-sm font-bold text-orange-300 hover:bg-orange-500/20">
+                {p.status === 'published' ? 'تحويل لمسودة' : 'نشر الآن'}
+              </button>
+              {p.live_url && (
+                <a href={p.live_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1 rounded-xl border border-white/15 px-3 text-sm text-stone-300 hover:text-white">
+                  معاينة <ExternalLink size={14} />
+                </a>
+              )}
+              <button onClick={() => remove(p.id)} className="h-9 rounded-xl border border-rose-400/30 px-3 text-sm text-rose-200 hover:bg-rose-500/15">حذف</button>
+            </div>
+          </article>
+        ))}
+        {!projects.length && <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-stone-500">لا توجد مشاريع مضافة في قاعدة البيانات بعد.</p>}
+      </div>
+    </div>
   )
 }
 
@@ -157,6 +386,8 @@ export function PostsTab() {
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState('')
   const [excerpt, setExcerpt] = useState('')
+  const [contentAr, setContentAr] = useState('')
+  const [coverUrl, setCoverUrl] = useState('')
   const [status, setStatus] = useState<'draft' | 'published'>('draft')
   const [message, setMessage] = useState('')
 
@@ -170,14 +401,29 @@ export function PostsTab() {
   }
   useEffect(() => { load() }, [])
 
-  const reset = () => { setEditingId(null); setTitle(''); setSlug(''); setExcerpt(''); setStatus('draft') }
+  const reset = () => {
+    setEditingId(null)
+    setTitle('')
+    setSlug('')
+    setExcerpt('')
+    setContentAr('')
+    setCoverUrl('')
+    setStatus('draft')
+  }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     try {
       await api(editingId ? `/api/admin/posts/${editingId}` : '/api/admin/posts', {
         method: editingId ? 'PATCH' : 'POST',
-        body: JSON.stringify({ title_ar: title, slug, excerpt_ar: excerpt, status }),
+        body: JSON.stringify({
+          title_ar: title,
+          slug,
+          excerpt_ar: excerpt,
+          content_ar: contentAr,
+          cover_url: coverUrl,
+          status,
+        }),
       })
       reset()
       await load()
@@ -188,7 +434,19 @@ export function PostsTab() {
   }
 
   const edit = (post: Post) => {
-    setEditingId(post.id); setTitle(post.title_ar); setSlug(post.slug); setExcerpt(post.excerpt_ar); setStatus(post.status)
+    setEditingId(post.id)
+    setTitle(post.title_ar)
+    setSlug(post.slug)
+    setExcerpt(post.excerpt_ar)
+    setContentAr(post.content_ar || '')
+    setCoverUrl(post.cover_url || '')
+    setStatus(post.status)
+  }
+
+  const togglePublish = async (post: Post) => {
+    const next = post.status === 'published' ? 'draft' : 'published'
+    await api(`/api/admin/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) })
+    await load()
   }
 
   const remove = async (id: number) => {
@@ -198,23 +456,47 @@ export function PostsTab() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[420px_1fr]">
-      <form onSubmit={save} className="grid h-fit gap-3 border border-white/10 bg-[#0d1423] p-5">
-        <h2 className="mb-2 font-extrabold">{editingId ? 'تعديل المقال' : 'إضافة مقال جديد'}</h2>
-        <input value={title} onChange={(event) => setTitle(event.target.value)} required className="h-11 border border-white/10 bg-[#090f1c] px-3" placeholder="العنوان بالعربية" />
-        <input value={slug} onChange={(event) => setSlug(event.target.value)} required dir="ltr" className="h-11 border border-white/10 bg-[#090f1c] px-3" placeholder="arabic-article-slug" />
-        <textarea value={excerpt} onChange={(event) => setExcerpt(event.target.value)} rows={4} className="border border-white/10 bg-[#090f1c] p-3" placeholder="ملخص المقال" />
-        <select value={status} onChange={(event) => setStatus(event.target.value as 'draft' | 'published')} className="h-11 border border-white/10 bg-[#090f1c] px-3"><option value="draft">مسودة</option><option value="published">منشور</option></select>
-        <div className="flex gap-2"><button className="h-11 flex-1 bg-koura-orange font-bold text-koura-ink">حفظ المقال</button>{editingId && <button type="button" onClick={reset} className="h-11 border border-white/15 px-4">إلغاء</button>}</div>
+    <div className="grid gap-6 lg:grid-cols-[440px_1fr]">
+      <form onSubmit={save} className={`${cardCls} grid h-fit gap-3`}>
+        <h2 className="mb-1 text-lg font-extrabold text-white">{editingId ? 'تعديل المقال' : 'إضافة مقال جديد'}</h2>
+        <input value={title} onChange={(event) => setTitle(event.target.value)} required className={inputCls} placeholder="العنوان بالعربية" />
+        <input value={slug} onChange={(event) => setSlug(event.target.value)} required dir="ltr" className={inputCls} placeholder="arabic-article-slug" />
+        <textarea value={excerpt} onChange={(event) => setExcerpt(event.target.value)} rows={2} className={textareaCls} placeholder="ملخص المقال" />
+        <textarea value={contentAr} onChange={(event) => setContentAr(event.target.value)} rows={7} className={textareaCls} placeholder="محتوى المقال الكامل (يمكنك فصل الفقرات بسطر فارغ واستخدام ## لعنوان فرعي)" />
+        <input value={coverUrl} onChange={(event) => setCoverUrl(event.target.value)} dir="ltr" className={inputCls} placeholder="رابط صورة الغلاف (اختياري)" />
+        <select value={status} onChange={(event) => setStatus(event.target.value as 'draft' | 'published')} className={inputCls}>
+          <option value="draft">مسودة</option>
+          <option value="published">منشور</option>
+        </select>
+        <div className="flex gap-2">
+          <button className="h-11 flex-1 rounded-xl bg-orange-500 text-sm font-extrabold text-white hover:bg-orange-400">حفظ المقال</button>
+          {editingId && <button type="button" onClick={reset} className="h-11 rounded-xl border border-white/15 px-4 text-sm">إلغاء</button>}
+        </div>
       </form>
       <div className="grid content-start gap-3">
-        {message && <p className="text-sm text-white/65">{message}</p>}
+        {message && <p className="rounded-xl border border-orange-400/25 bg-orange-500/10 px-4 py-2.5 text-sm text-orange-200">{message}</p>}
         {posts.map((post) => (
-          <article key={post.id} className="border border-white/10 bg-[#0d1423] p-5">
-            <div className="flex justify-between gap-4"><h2 className="font-extrabold">{post.title_ar}</h2><span className="text-xs text-koura-orange">{post.status === 'published' ? 'منشور' : 'مسودة'}</span></div>
-            <p className="mt-2 text-sm text-white/55" dir="ltr">Slug: {post.slug}</p>
-            {post.excerpt_ar && <p className="mt-3 text-sm leading-7 text-white/65">{post.excerpt_ar}</p>}
-            <div className="mt-4 flex gap-2"><button onClick={() => edit(post)} className="h-9 border border-white/15 px-3 text-sm">تعديل</button><button onClick={() => remove(post.id)} className="h-9 border border-red-400/30 px-3 text-sm text-red-200">حذف</button></div>
+          <article key={post.id} className={cardCls}>
+            <div className="flex justify-between gap-4">
+              <h2 className="font-extrabold text-white">{post.title_ar}</h2>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${post.status === 'published' ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-300' : 'border border-white/15 bg-white/5 text-stone-400'}`}>
+                {post.status === 'published' ? 'منشور' : 'مسودة'}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-stone-400" dir="ltr">Slug: {post.slug}</p>
+            {post.excerpt_ar && <p className="mt-3 text-sm leading-7 text-stone-300">{post.excerpt_ar}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button onClick={() => edit(post)} className="h-9 rounded-xl border border-white/15 px-3 text-sm font-bold hover:border-orange-400/50">تعديل</button>
+              <button onClick={() => togglePublish(post)} className="h-9 rounded-xl border border-orange-400/35 bg-orange-500/10 px-3 text-sm font-bold text-orange-300 hover:bg-orange-500/20">
+                {post.status === 'published' ? 'تحويل لمسودة' : 'نشر الآن'}
+              </button>
+              {post.status === 'published' && (
+                <a href={`/ar/blog/${post.slug}/`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1 rounded-xl border border-white/15 px-3 text-sm text-stone-300 hover:text-white">
+                  عرض <ExternalLink size={14} />
+                </a>
+              )}
+              <button onClick={() => remove(post.id)} className="h-9 rounded-xl border border-rose-400/30 px-3 text-sm text-rose-200 hover:bg-rose-500/15">حذف</button>
+            </div>
           </article>
         ))}
       </div>
@@ -247,15 +529,15 @@ export function SettingsTab() {
   const set = (key: string, value: string) => setSettings((current) => ({ ...current, [key]: value }))
 
   return (
-    <form onSubmit={save} className="grid max-w-3xl gap-4 border border-white/10 bg-[#0d1423] p-5 md:grid-cols-2">
-      <label className="grid gap-2 text-sm">رقم واتساب (دولي)<input dir="ltr" value={settings.whatsapp || ''} onChange={(event) => set('whatsapp', event.target.value)} className="h-11 border border-white/10 bg-[#090f1c] px-3" /></label>
-      <label className="grid gap-2 text-sm">رقم الهاتف للعرض<input dir="ltr" value={settings.phone_display || ''} onChange={(event) => set('phone_display', event.target.value)} className="h-11 border border-white/10 bg-[#090f1c] px-3" /></label>
-      <label className="grid gap-2 text-sm">البريد الإلكتروني<input dir="ltr" type="email" value={settings.email || ''} onChange={(event) => set('email', event.target.value)} className="h-11 border border-white/10 bg-[#090f1c] px-3" /></label>
-      <label className="grid gap-2 text-sm">عرض أسعار البداية<select value={settings.show_starting_prices || 'false'} onChange={(event) => set('show_starting_prices', event.target.value)} className="h-11 border border-white/10 bg-[#090f1c] px-3"><option value="false">مخفي</option><option value="true">ظاهر</option></select></label>
-      <label className="grid gap-2 text-sm md:col-span-2">الموقع (عربي)<input value={settings.location_ar || ''} onChange={(event) => set('location_ar', event.target.value)} className="h-11 border border-white/10 bg-[#090f1c] px-3" /></label>
-      <label className="grid gap-2 text-sm md:col-span-2">شريط إعلان أعلى الموقع<input value={settings.announcement_ar || ''} onChange={(event) => set('announcement_ar', event.target.value)} className="h-11 border border-white/10 bg-[#090f1c] px-3" /></label>
-      {message && <p className="text-sm text-white/65 md:col-span-2">{message}</p>}
-      <button className="h-11 bg-koura-orange font-bold text-koura-ink md:col-span-2">حفظ الإعدادات</button>
+    <form onSubmit={save} className={`${cardCls} grid max-w-3xl gap-4 md:grid-cols-2`}>
+      <label className="grid gap-2 text-sm text-stone-200">رقم واتساب (دولي)<input dir="ltr" value={settings.whatsapp || ''} onChange={(event) => set('whatsapp', event.target.value)} className={inputCls} /></label>
+      <label className="grid gap-2 text-sm text-stone-200">رقم الهاتف للعرض<input dir="ltr" value={settings.phone_display || ''} onChange={(event) => set('phone_display', event.target.value)} className={inputCls} /></label>
+      <label className="grid gap-2 text-sm text-stone-200">البريد الإلكتروني<input dir="ltr" type="email" value={settings.email || ''} onChange={(event) => set('email', event.target.value)} className={inputCls} /></label>
+      <label className="grid gap-2 text-sm text-stone-200">عرض أسعار البداية<select value={settings.show_starting_prices || 'false'} onChange={(event) => set('show_starting_prices', event.target.value)} className={inputCls}><option value="false">مخفي</option><option value="true">ظاهر</option></select></label>
+      <label className="grid gap-2 text-sm text-stone-200 md:col-span-2">الموقع (عربي)<input value={settings.location_ar || ''} onChange={(event) => set('location_ar', event.target.value)} className={inputCls} /></label>
+      <label className="grid gap-2 text-sm text-stone-200 md:col-span-2">شريط إعلان أعلى الموقع<input value={settings.announcement_ar || ''} onChange={(event) => set('announcement_ar', event.target.value)} className={inputCls} /></label>
+      {message && <p className="text-sm text-orange-200 md:col-span-2">{message}</p>}
+      <button className="h-11 rounded-xl bg-orange-500 text-sm font-extrabold text-white hover:bg-orange-400 md:col-span-2">حفظ الإعدادات</button>
     </form>
   )
 }

@@ -10,7 +10,6 @@ const routes = [
   '/ar/maintenance-support/',
   '/ar/educational-platform/',
   '/ar/qoura/',
-  '/ar/founder/',
   '/ar/blog/',
   '/ar/blog/custom-software-egypt/',
   '/ar/blog/gym-management-software/',

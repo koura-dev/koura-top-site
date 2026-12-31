@@ -1,29 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://koura.top/ar/</loc></url>
-  <url><loc>https://koura.top/ar/blog/</loc></url>
-  <url><loc>https://koura.top/ar/blog/custom-software-egypt/</loc></url>
-  <url><loc>https://koura.top/ar/blog/gym-management-software/</loc></url>
-  <url><loc>https://koura.top/ar/blog/website-cost-egypt/</loc></url>
-  <url><loc>https://koura.top/ar/custom-software/</loc></url>
-  <url><loc>https://koura.top/ar/educational-platform/</loc></url>
-  <url><loc>https://koura.top/ar/founder/</loc></url>
-  <url><loc>https://koura.top/ar/gym-management-app/</loc></url>
-  <url><loc>https://koura.top/ar/maintenance-support/</loc></url>
-  <url><loc>https://koura.top/ar/mobile-apps/</loc></url>
-  <url><loc>https://koura.top/ar/privacy/</loc></url>
-  <url><loc>https://koura.top/ar/qoura/</loc></url>
-  <url><loc>https://koura.top/ar/terms/</loc></url>
-  <url><loc>https://koura.top/ar/ui-ux-design/</loc></url>
-  <url><loc>https://koura.top/ar/web-development/</loc></url>
-  <url><loc>https://koura.top/ar/services/</loc></url>
-  <url><loc>https://koura.top/ar/work/</loc></url>
-  <url><loc>https://koura.top/ar/about/</loc></url>
-  <url><loc>https://koura.top/ar/contact/</loc></url>
-  <url><loc>https://koura.top/en/</loc></url>
-  <url><loc>https://koura.top/en/services/</loc></url>
-  <url><loc>https://koura.top/en/work/</loc></url>
-  <url><loc>https://koura.top/en/about/</loc></url>
-  <url><loc>https://koura.top/en/contact/</loc></url>
-  <url><loc>https://koura.top/en/blog/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://koura.top/ar/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://koura.top/ar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://koura.top/en/"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://koura.top/en/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://koura.top/ar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://koura.top/en/"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url><loc>https://koura.top/ar/services/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://koura.top/ar/work/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://koura.top/ar/about/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/ar/contact/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://koura.top/ar/web-development/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/ar/mobile-apps/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/ar/custom-software/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/ar/gym-management-app/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://koura.top/ar/ui-ux-design/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://koura.top/ar/maintenance-support/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>
+  <url><loc>https://koura.top/ar/educational-platform/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://koura.top/ar/qoura/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/ar/blog/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://koura.top/ar/blog/custom-software-egypt/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>
+  <url><loc>https://koura.top/ar/blog/gym-management-software/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>
+  <url><loc>https://koura.top/ar/blog/website-cost-egypt/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>
+  <url><loc>https://koura.top/ar/privacy/</loc><lastmod>2026-12-31</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://koura.top/ar/terms/</loc><lastmod>2026-12-31</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://koura.top/en/services/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/en/work/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/en/about/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://koura.top/en/contact/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://koura.top/en/blog/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.75</priority></url>
 </urlset>

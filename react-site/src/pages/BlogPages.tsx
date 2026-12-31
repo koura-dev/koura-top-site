@@ -1,14 +1,36 @@
-import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { PageHero } from '../components/PageHero'
 import { Seo } from '../components/Seo'
+import { Tilt3DCard } from '../components/Tilt3DCard'
 
-const articles = [
+const defaultArticles = [
   { title: 'إمتى تحتاج شركتك إلى نظام مخصص؟', summary: 'متى يصبح القالب الجاهز غير مناسب لطريقة العمل اليومية؟', to: '/ar/blog/custom-software-egypt/' },
   { title: 'إزاي تختار نظام إدارة الجيم المناسب؟', summary: 'مقارنة عملية للأعضاء والاشتراكات والحضور والتقارير والعمل اليومي.', to: '/ar/blog/gym-management-software/' },
   { title: 'إيه اللي بيحدد تكلفة تصميم موقع شركة؟', summary: 'نطاق الصفحات والوظائف والمحتوى والتكاملات والاختبارات.', to: '/ar/blog/website-cost-egypt/' },
 ]
 
 export function BlogIndexPage() {
+  const [articles, setArticles] = useState(defaultArticles)
+
+  useEffect(() => {
+    fetch('/api/public/posts')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { posts?: Array<{ slug: string; title_ar: string; excerpt_ar?: string }> } | null) => {
+        if (!data?.posts?.length) return
+        setArticles(
+          data.posts.map((p) => ({
+            title: p.title_ar,
+            summary: p.excerpt_ar || '',
+            to: `/ar/blog/${p.slug}/`,
+          })),
+        )
+      })
+      .catch(() => undefined)
+  }, [])
+
   return (
     <>
       <Seo title="مدونة KOURA | البرمجيات والمواقع للشركات في مصر" description="مقالات عملية من KOURA عن البرمجيات والمواقع وتطبيقات الأعمال." path="/ar/blog/" />
@@ -16,11 +38,24 @@ export function BlogIndexPage() {
       <section className="py-16 md:py-24">
         <div className="container-koura grid gap-6 md:grid-cols-3">
           {articles.map((article, index) => (
-            <Link key={article.to} to={article.to} className="group border border-[#e4e7ec] p-7 transition hover:-translate-y-1 hover:border-koura-orange">
-              <span className="text-sm font-bold text-koura-orange">0{index + 1}</span>
-              <h2 className="mt-5 text-2xl font-extrabold leading-relaxed">{article.title}</h2>
-              <p className="mt-4 leading-8 text-[#5b6472]">{article.summary}</p>
-            </Link>
+            <motion.div
+              key={article.to}
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: index * 0.08 }}
+            >
+              <Tilt3DCard className="glass-panel h-full rounded-3xl p-7">
+                <Link to={article.to} className="tilt-3d-inner flex h-full flex-col">
+                  <span className="gradient-text-orange text-xs font-black">0{index + 1}</span>
+                  <h2 className="mt-5 text-2xl font-extrabold leading-relaxed text-white">{article.title}</h2>
+                  <p className="mt-4 flex-1 leading-8 text-stone-300">{article.summary}</p>
+                  <span className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-orange-300">
+                    اقرأ المقال <ArrowLeft size={16} />
+                  </span>
+                </Link>
+              </Tilt3DCard>
+            </motion.div>
           ))}
         </div>
       </section>
@@ -55,23 +90,93 @@ const articleCopy: Record<string, { title: string; sections: [string, string][] 
   },
 }
 
+function parseContentBlocks(raw: string): Array<{ kind: 'h2' | 'p'; text: string }> {
+  return raw
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) =>
+      block.startsWith('## ')
+        ? { kind: 'h2', text: block.slice(3).trim() }
+        : { kind: 'p', text: block },
+    )
+}
+
 export function BlogArticlePage() {
   const location = useLocation()
-  const article = articleCopy[location.pathname]
-  if (!article) return null
+  const { slug } = useParams()
+  const staticArticle = articleCopy[location.pathname]
+  const [dynamicPost, setDynamicPost] = useState<{
+    title_ar: string
+    excerpt_ar?: string
+    content_ar?: string
+    cover_url?: string
+  } | null>(null)
+  const [loaded, setLoaded] = useState(Boolean(staticArticle))
+
+  useEffect(() => {
+    if (!slug) return
+    fetch(`/api/public/posts/${encodeURIComponent(slug)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { post?: { title_ar: string; excerpt_ar?: string; content_ar?: string; cover_url?: string } } | null) => {
+        if (data?.post) setDynamicPost(data.post)
+      })
+      .catch(() => undefined)
+      .finally(() => setLoaded(true))
+  }, [slug])
+
+  if (!staticArticle && !dynamicPost) {
+    if (!loaded) return null
+    return (
+      <section className="py-24 text-center text-white">
+        <div className="container-koura max-w-xl">
+          <h1 className="display-font text-3xl font-extrabold">المقال غير موجود</h1>
+          <Link to="/ar/blog/" className="koura-secondary mt-8">العودة للمدونة</Link>
+        </div>
+      </section>
+    )
+  }
+
+  const title = dynamicPost?.content_ar ? dynamicPost.title_ar : (staticArticle?.title || dynamicPost?.title_ar || '')
+  const intro = dynamicPost?.excerpt_ar || staticArticle?.sections[0]?.[1] || ''
+  const blocks = dynamicPost?.content_ar ? parseContentBlocks(dynamicPost.content_ar) : null
+
   return (
     <>
-      <Seo title={`${article.title} | KOURA`} description={article.sections[0][1]} path={location.pathname} />
-      <PageHero eyebrow="مدونة KOURA" title={article.title} intro={article.sections[0][1]} />
+      <Seo
+        title={`${title} | KOURA`}
+        description={intro}
+        path={location.pathname}
+        type="article"
+        jsonLd={{
+          '@type': 'Article',
+          headline: title,
+          description: intro,
+          author: { '@id': 'https://koura.top/#organization' },
+          publisher: { '@id': 'https://koura.top/#organization' },
+          mainEntityOfPage: `https://koura.top${location.pathname}`,
+          inLanguage: 'ar',
+        }}
+      />
+      <PageHero eyebrow="مدونة KOURA" title={title} intro={intro} />
       <article className="article-copy py-16">
-        <div className="container-koura max-w-[800px]">
-          {article.sections.map(([heading, text]) => (
-            <section key={heading}>
-              <h2>{heading}</h2>
-              <p>{text}</p>
-            </section>
-          ))}
-          <Link to="/ar/blog/" className="mt-8 inline-flex h-12 items-center border border-koura-ink px-5 font-bold">العودة للمدونة</Link>
+        <div className="container-koura max-w-[820px]">
+          <div className="glass-panel rounded-3xl p-7 md:p-12">
+            {dynamicPost?.cover_url && (
+              <img src={dynamicPost.cover_url} alt={title} className="mb-8 max-h-96 w-full rounded-2xl object-cover" />
+            )}
+            {blocks
+              ? blocks.map((block, idx) =>
+                  block.kind === 'h2' ? <h2 key={idx}>{block.text}</h2> : <p key={idx}>{block.text}</p>,
+                )
+              : staticArticle?.sections.map(([heading, text]) => (
+                  <section key={heading}>
+                    <h2>{heading}</h2>
+                    <p>{text}</p>
+                  </section>
+                ))}
+            <Link to="/ar/blog/" className="koura-secondary mt-8">العودة للمدونة</Link>
+          </div>
         </div>
       </article>
     </>

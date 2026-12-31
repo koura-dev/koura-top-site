@@ -21,7 +21,6 @@
 ## صفحات مهمة
 
 - [أعمالنا والخدمات](https://koura.top/ar/#work)
-- [المدير التنفيذي](https://koura.top/ar/founder/)
 - [المدونة](https://koura.top/ar/blog/)
 - [سياسة الخصوصية](https://koura.top/ar/privacy/)
 - [شروط التعاقد](https://koura.top/ar/terms/)

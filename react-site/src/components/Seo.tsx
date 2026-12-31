@@ -4,12 +4,68 @@ type SeoProps = {
   title: string
   description: string
   path: string
+  keywords?: string
+  type?: 'website' | 'article'
   jsonLd?: Record<string, unknown>
 }
 
-export function Seo({ title, description, path, jsonLd }: SeoProps) {
+const SITE_URL = 'https://koura.top'
+const OG_IMAGE = `${SITE_URL}/assets/img/og.png`
+
+const DEFAULT_KEYWORDS_AR =
+  'شركة برمجة في مصر, تصميم مواقع في مصر, تطوير تطبيقات, برمجة أنظمة مخصصة, متاجر إلكترونية, منصة تعليمية, برنامج إدارة جيم, Qoura, KOURA, تصميم UI/UX'
+const DEFAULT_KEYWORDS_EN =
+  'software company Egypt, web development Egypt, mobile app development, custom software, UI UX design, gym management software, Qoura, KOURA'
+
+function buildAlternates(path: string) {
+  const normalized = path.endsWith('/') ? path : `${path}/`
+  const isEn = normalized.startsWith('/en/')
+  const arPath = isEn ? normalized.replace(/^\/en\//, '/ar/') : normalized
+  const enPath = isEn ? normalized : normalized.replace(/^\/ar\//, '/en/')
+  return {
+    canonical: `${SITE_URL}${normalized}`,
+    arUrl: `${SITE_URL}${arPath}`,
+    enUrl: `${SITE_URL}${enPath}`,
+    isEn,
+  }
+}
+
+function buildBreadcrumb(path: string, title: string, isEn: boolean) {
+  const parts = path.split('/').filter(Boolean)
+  const items = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: isEn ? 'Home' : 'الرئيسية',
+      item: `${SITE_URL}/${isEn ? 'en' : 'ar'}/`,
+    },
+  ]
+  if (parts.length > 1) {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: title.split('|')[0].trim(),
+      item: `${SITE_URL}${path.endsWith('/') ? path : `${path}/`}`,
+    })
+  }
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items,
+  }
+}
+
+export function Seo({
+  title,
+  description,
+  path,
+  keywords,
+  type = 'website',
+  jsonLd,
+}: SeoProps) {
   useEffect(() => {
+    const { canonical, arUrl, enUrl, isEn } = buildAlternates(path)
     document.title = title
+
     const setMeta = (name: string, content: string) => {
       let element = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
       if (!element) {
@@ -19,8 +75,6 @@ export function Seo({ title, description, path, jsonLd }: SeoProps) {
       }
       element.setAttribute('content', content)
     }
-    setMeta('description', description)
-    setMeta('robots', 'index,follow,max-image-preview:large')
 
     const setProperty = (property: string, content: string) => {
       let element = document.querySelector<HTMLMetaElement>(`meta[property="${property}"]`)
@@ -31,32 +85,94 @@ export function Seo({ title, description, path, jsonLd }: SeoProps) {
       }
       element.setAttribute('content', content)
     }
+
+    const setLink = (rel: string, href: string, hreflang?: string) => {
+      const selector = hreflang
+        ? `link[rel="${rel}"][hreflang="${hreflang}"]`
+        : `link[rel="${rel}"]:not([hreflang])`
+      let element = document.querySelector<HTMLLinkElement>(selector)
+      if (!element) {
+        element = document.createElement('link')
+        element.setAttribute('rel', rel)
+        if (hreflang) element.setAttribute('hreflang', hreflang)
+        document.head.appendChild(element)
+      }
+      element.setAttribute('href', href)
+    }
+
+    setMeta('description', description)
+    setMeta('keywords', keywords ?? (isEn ? DEFAULT_KEYWORDS_EN : DEFAULT_KEYWORDS_AR))
+    setMeta('robots', 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1')
+    setMeta('theme-color', '#09090d')
+    setMeta('twitter:card', 'summary_large_image')
+    setMeta('twitter:title', title)
+    setMeta('twitter:description', description)
+    setMeta('twitter:image', OG_IMAGE)
+
+    setProperty('og:site_name', 'KOURA')
     setProperty('og:title', title)
     setProperty('og:description', description)
-    setProperty('og:type', 'website')
-    setProperty('og:locale', 'ar_EG')
-    setProperty('og:image', 'https://koura.top/assets/img/og.png')
-    setProperty('og:url', `https://koura.top${path}`)
+    setProperty('og:type', type)
+    setProperty('og:locale', isEn ? 'en_US' : 'ar_EG')
+    setProperty('og:locale:alternate', isEn ? 'ar_EG' : 'en_US')
+    setProperty('og:image', OG_IMAGE)
+    setProperty('og:image:alt', title)
+    setProperty('og:url', canonical)
 
-    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
-    if (!canonical) {
-      canonical = document.createElement('link')
-      canonical.setAttribute('rel', 'canonical')
-      document.head.appendChild(canonical)
-    }
-    canonical.setAttribute('href', `https://koura.top${path}`)
+    setLink('canonical', canonical)
+    setLink('alternate', arUrl, 'ar')
+    setLink('alternate', enUrl, 'en')
+    setLink('alternate', arUrl, 'x-default')
 
-    if (jsonLd) {
-      let script = document.querySelector<HTMLScriptElement>('script[data-react-jsonld]')
-      if (!script) {
-        script = document.createElement('script')
-        script.type = 'application/ld+json'
-        script.setAttribute('data-react-jsonld', 'true')
-        document.head.appendChild(script)
-      }
-      script.textContent = JSON.stringify(jsonLd)
+    const graph: Record<string, unknown>[] = [
+      {
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
+        name: 'KOURA',
+        alternateName: 'قوره للبرمجيات',
+        url: SITE_URL,
+        logo: `${SITE_URL}/icons/icon-512.png`,
+        image: OG_IMAGE,
+        telephone: '+201145237482',
+        email: 'koura.software@gmail.com',
+        areaServed: 'EG',
+        sameAs: [
+          'https://www.facebook.com/share/1Dnbn1jvce/',
+          'https://www.linkedin.com/in/mohmed-koura-56662b423',
+          'https://www.instagram.com/kourasoftware',
+        ],
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: 'KOURA',
+        inLanguage: isEn ? 'en' : 'ar',
+        publisher: { '@id': `${SITE_URL}/#organization` },
+      },
+      buildBreadcrumb(path, title, isEn),
+      jsonLd ?? {
+        '@type': type === 'article' ? 'Article' : 'WebPage',
+        name: title,
+        description,
+        url: canonical,
+        inLanguage: isEn ? 'en' : 'ar',
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+      },
+    ]
+
+    let script = document.querySelector<HTMLScriptElement>('script[data-react-jsonld]')
+    if (!script) {
+      script = document.createElement('script')
+      script.type = 'application/ld+json'
+      script.setAttribute('data-react-jsonld', 'true')
+      document.head.appendChild(script)
     }
-  }, [description, jsonLd, path, title])
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': graph,
+    })
+  }, [description, jsonLd, keywords, path, title, type])
 
   return null
 }

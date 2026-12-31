@@ -13,8 +13,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/cairo": "^6.0.0",
     "@fontsource/ibm-plex-sans": "^6.0.2",
     "@fontsource/noto-kufi-arabic": "^6.0.1",
+    "@fontsource/plus-jakarta-sans": "^6.0.2",
+    "@fontsource/space-grotesk": "^6.0.2",
     "@fontsource/syne": "^6.0.1",
     "@types/three": "^0.188.0",
     "lucide-react": "^1.98.0",

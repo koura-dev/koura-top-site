@@ -1,9 +1,7 @@
-// Cloudflare Pages Worker: redirects, crawler headers, and D1-backed Admin API.
+// Cloudflare Pages Worker: redirects, crawler headers, public content API, and D1-backed Admin API.
 const OLD = {
   '/': '/ar/',
   '/ar': '/ar/',
-  '/founder': '/ar/founder/',
-  '/founder-ar': '/ar/founder/',
   '/privacy': '/ar/privacy/',
   '/privacy-ar': '/ar/privacy/',
   '/terms': '/ar/terms/',
@@ -20,7 +18,7 @@ const SESSION_COOKIE = 'koura_session';
 const SESSION_DAYS = 7;
 const PBKDF2_ITERATIONS = 100000;
 const ALLOWED_STATUSES = new Set(['new', 'contacted', 'won', 'archived']);
-const ALLOWED_POST_STATUSES = new Set(['draft', 'published']);
+const ALLOWED_PUBLISH_STATUSES = new Set(['draft', 'published']);
 
 function json(data, status = 200, extraHeaders = {}) {
   const headers = new Headers({
@@ -100,6 +98,13 @@ function cleanStr(val, maxLen = 500) {
   return String(val ?? '').trim().slice(0, maxLen);
 }
 
+function cleanUrl(val, maxLen = 400) {
+  const s = cleanStr(val, maxLen);
+  if (!s) return '';
+  if (s.startsWith('/') || /^https?:\/\//i.test(s)) return s;
+  return '';
+}
+
 function slugify(input) {
   return cleanStr(input, 120)
     .toLowerCase()
@@ -156,6 +161,46 @@ async function logAudit(db, userId, action, entity, detail = '') {
   }
 }
 
+async function ensureExtraSchema(db) {
+  try {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS projects (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          slug TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          name_en TEXT NOT NULL DEFAULT '',
+          category_ar TEXT NOT NULL DEFAULT '',
+          category_en TEXT NOT NULL DEFAULT '',
+          description_ar TEXT NOT NULL DEFAULT '',
+          description_en TEXT NOT NULL DEFAULT '',
+          image_url TEXT NOT NULL DEFAULT '',
+          live_url TEXT NOT NULL DEFAULT '',
+          tech TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'draft',
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists or insufficient permissions.
+  }
+  const cols = [
+    "ALTER TABLE blog_posts ADD COLUMN content_ar TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE blog_posts ADD COLUMN content_en TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE blog_posts ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''",
+  ];
+  for (const sql of cols) {
+    try {
+      await db.prepare(sql).run();
+    } catch {
+      // Column already exists.
+    }
+  }
+}
+
 async function handleApi(request, env, url) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
@@ -168,13 +213,56 @@ async function handleApi(request, env, url) {
     try {
       const cnt = await getAdminUserCount(db);
       return json({ ok: true, dbBound: true, needsSetup: cnt === 0 });
-    } catch (err) {
+    } catch {
       return json({ ok: false, dbBound: true, error: 'Database schema not applied. Run db/schema.sql on D1.' }, 500);
     }
   }
 
   if (!db) {
     return json({ error: 'قاعدة بيانات Cloudflare D1 غير مربوطة بعد. اربط binding باسم DB في إعدادات Cloudflare Pages.' }, 503);
+  }
+
+  await ensureExtraSchema(db);
+
+  // ===== Public read-only endpoints for published content =====
+  if (path === '/api/public/projects' && method === 'GET') {
+    const res = await db
+      .prepare(
+        `SELECT id, slug, name, name_en, category_ar, category_en, description_ar, description_en,
+                image_url, live_url, tech, sort_order
+         FROM projects
+         WHERE status = 'published'
+         ORDER BY sort_order ASC, id DESC`
+      )
+      .all();
+    return json({ projects: res.results || [] }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
+  if (path === '/api/public/posts' && method === 'GET') {
+    const res = await db
+      .prepare(
+        `SELECT id, slug, title_ar, title_en, excerpt_ar, excerpt_en, cover_url, published_at
+         FROM blog_posts
+         WHERE status = 'published'
+         ORDER BY COALESCE(published_at, created_at) DESC, id DESC`
+      )
+      .all();
+    return json({ posts: res.results || [] }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
+  const pubPostMatch = path.match(/^\/api\/public\/posts\/([a-z0-9-]+)$/i);
+  if (pubPostMatch && method === 'GET') {
+    const slug = pubPostMatch[1].toLowerCase();
+    const post = await db
+      .prepare(
+        `SELECT id, slug, title_ar, title_en, excerpt_ar, excerpt_en, content_ar, content_en, cover_url, published_at
+         FROM blog_posts
+         WHERE slug = ? AND status = 'published'`
+      )
+      .bind(slug)
+      .first();
+    if (!post) return json({ error: 'المقال غير موجود.' }, 404);
+    return json({ post }, 200, { 'cache-control': 'public, max-age=60' });
   }
 
   // Public lead submission from website contact/start form.
@@ -290,20 +378,25 @@ async function handleApi(request, env, url) {
 
     // Overview KPIs + recent logs.
     if (path === '/api/admin/overview' && method === 'GET') {
-      const [inqTotal, inqNew, postsPublished, postsDraft, recentInquiries, recentLogs] = await Promise.all([
-        db.prepare('SELECT COUNT(*) AS cnt FROM inquiries').first(),
-        db.prepare("SELECT COUNT(*) AS cnt FROM inquiries WHERE status = 'new'").first(),
-        db.prepare("SELECT COUNT(*) AS cnt FROM blog_posts WHERE status = 'published'").first(),
-        db.prepare("SELECT COUNT(*) AS cnt FROM blog_posts WHERE status = 'draft'").first(),
-        db.prepare('SELECT id, name, whatsapp, project_type, status, created_at FROM inquiries ORDER BY id DESC LIMIT 6').all(),
-        db.prepare('SELECT id, action, entity, detail, created_at FROM audit_logs ORDER BY id DESC LIMIT 8').all(),
-      ]);
+      const [inqTotal, inqNew, postsPublished, postsDraft, projPublished, projDraft, recentInquiries, recentLogs] =
+        await Promise.all([
+          db.prepare('SELECT COUNT(*) AS cnt FROM inquiries').first(),
+          db.prepare("SELECT COUNT(*) AS cnt FROM inquiries WHERE status = 'new'").first(),
+          db.prepare("SELECT COUNT(*) AS cnt FROM blog_posts WHERE status = 'published'").first(),
+          db.prepare("SELECT COUNT(*) AS cnt FROM blog_posts WHERE status = 'draft'").first(),
+          db.prepare("SELECT COUNT(*) AS cnt FROM projects WHERE status = 'published'").first(),
+          db.prepare("SELECT COUNT(*) AS cnt FROM projects WHERE status = 'draft'").first(),
+          db.prepare('SELECT id, name, whatsapp, project_type, status, created_at FROM inquiries ORDER BY id DESC LIMIT 6').all(),
+          db.prepare('SELECT id, action, entity, detail, created_at FROM audit_logs ORDER BY id DESC LIMIT 8').all(),
+        ]);
       return json({
         stats: {
           totalInquiries: Number(inqTotal?.cnt || 0),
           newInquiries: Number(inqNew?.cnt || 0),
           publishedPosts: Number(postsPublished?.cnt || 0),
           draftPosts: Number(postsDraft?.cnt || 0),
+          publishedProjects: Number(projPublished?.cnt || 0),
+          draftProjects: Number(projDraft?.cnt || 0),
         },
         recentInquiries: recentInquiries.results || [],
         recentLogs: recentLogs.results || [],
@@ -361,7 +454,104 @@ async function handleApi(request, env, url) {
       }
     }
 
-    // Blog posts CRUD.
+    // ===== Projects CRUD =====
+    if (path === '/api/admin/projects' && method === 'GET') {
+      const res = await db.prepare('SELECT * FROM projects ORDER BY sort_order ASC, id DESC').all();
+      return json({ projects: res.results || [] });
+    }
+
+    if (path === '/api/admin/projects' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'Invalid JSON.' }, 400);
+      const name = cleanStr(body.name, 140);
+      const slug = slugify(body.slug || body.name_en || name);
+      if (!name) return json({ error: 'اسم المشروع مطلوب.' }, 400);
+      if (!slug) return json({ error: 'الرابط (slug) بالإنجليزية مطلوب.' }, 400);
+      const status = ALLOWED_PUBLISH_STATUSES.has(body.status) ? body.status : 'draft';
+      const sortOrder = Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0;
+
+      try {
+        const res = await db
+          .prepare(
+            `INSERT INTO projects
+             (slug, name, name_en, category_ar, category_en, description_ar, description_en, image_url, live_url, tech, status, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            slug,
+            name,
+            cleanStr(body.name_en, 140),
+            cleanStr(body.category_ar, 120),
+            cleanStr(body.category_en, 120),
+            cleanStr(body.description_ar, 800),
+            cleanStr(body.description_en, 800),
+            cleanUrl(body.image_url, 400),
+            cleanUrl(body.live_url, 400),
+            cleanStr(body.tech, 300),
+            status,
+            sortOrder
+          )
+          .run();
+        const project = await db.prepare('SELECT * FROM projects WHERE id = ?').bind(res.meta?.last_row_id).first();
+        await logAudit(db, user.id, 'create', 'project', slug);
+        return json({ ok: true, project }, 201);
+      } catch {
+        return json({ error: 'هذا الرابط (slug) مستخدم لمشروع آخر بالفعل.' }, 409);
+      }
+    }
+
+    const projectMatch = path.match(/^\/api\/admin\/projects\/(\d+)$/);
+    if (projectMatch) {
+      const id = Number(projectMatch[1]);
+      if (method === 'PATCH') {
+        const body = await readJsonBody(request);
+        if (!body) return json({ error: 'Invalid JSON.' }, 400);
+        const current = await db.prepare('SELECT * FROM projects WHERE id = ?').bind(id).first();
+        if (!current) return json({ error: 'المشروع غير موجود.' }, 404);
+        const nextStatus = ALLOWED_PUBLISH_STATUSES.has(body.status) ? body.status : current.status;
+        const nextOrder = body.sort_order !== undefined && Number.isFinite(Number(body.sort_order))
+          ? Number(body.sort_order)
+          : current.sort_order;
+        try {
+          await db
+            .prepare(
+              `UPDATE projects
+               SET slug = ?, name = ?, name_en = ?, category_ar = ?, category_en = ?,
+                   description_ar = ?, description_en = ?, image_url = ?, live_url = ?,
+                   tech = ?, status = ?, sort_order = ?, updated_at = datetime('now')
+               WHERE id = ?`
+            )
+            .bind(
+              slugify(body.slug ?? current.slug) || current.slug,
+              cleanStr(body.name ?? current.name, 140),
+              cleanStr(body.name_en ?? current.name_en, 140),
+              cleanStr(body.category_ar ?? current.category_ar, 120),
+              cleanStr(body.category_en ?? current.category_en, 120),
+              cleanStr(body.description_ar ?? current.description_ar, 800),
+              cleanStr(body.description_en ?? current.description_en, 800),
+              body.image_url !== undefined ? cleanUrl(body.image_url, 400) : current.image_url,
+              body.live_url !== undefined ? cleanUrl(body.live_url, 400) : current.live_url,
+              cleanStr(body.tech ?? current.tech, 300),
+              nextStatus,
+              nextOrder,
+              id
+            )
+            .run();
+          const updated = await db.prepare('SELECT * FROM projects WHERE id = ?').bind(id).first();
+          await logAudit(db, user.id, 'update', 'project', updated.slug);
+          return json({ ok: true, project: updated });
+        } catch {
+          return json({ error: 'هذا الرابط (slug) مستخدم لمشروع آخر.' }, 409);
+        }
+      }
+      if (method === 'DELETE') {
+        await db.prepare('DELETE FROM projects WHERE id = ?').bind(id).run();
+        await logAudit(db, user.id, 'delete', 'project', `#${id}`);
+        return json({ ok: true });
+      }
+    }
+
+    // ===== Blog posts CRUD =====
     if (path === '/api/admin/posts' && method === 'GET') {
       const res = await db.prepare('SELECT * FROM blog_posts ORDER BY id DESC').all();
       return json({ posts: res.results || [] });
@@ -371,23 +561,27 @@ async function handleApi(request, env, url) {
       const body = await readJsonBody(request);
       if (!body) return json({ error: 'Invalid JSON.' }, 400);
       const titleAr = cleanStr(body.title_ar, 180);
-      const slug = slugify(body.slug || titleAr);
+      const slug = slugify(body.slug || body.title_en || titleAr);
       if (!titleAr) return json({ error: 'العنوان بالعربية مطلوب.' }, 400);
       if (!slug) return json({ error: 'الرابط (slug) بالإنجليزية مطلوب.' }, 400);
-      const status = ALLOWED_POST_STATUSES.has(body.status) ? body.status : 'draft';
+      const status = ALLOWED_PUBLISH_STATUSES.has(body.status) ? body.status : 'draft';
       const publishedAt = status === 'published' ? new Date().toISOString().slice(0, 10) : null;
       try {
         const res = await db
           .prepare(
-            `INSERT INTO blog_posts (slug, title_ar, title_en, excerpt_ar, excerpt_en, status, published_at)
-             VALUES (?, ?, '', ?, '', ?, ?)`
+            `INSERT INTO blog_posts
+             (slug, title_ar, title_en, excerpt_ar, excerpt_en, content_ar, content_en, cover_url, status, published_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .bind(
             slug,
             titleAr,
-            '',
+            cleanStr(body.title_en, 180),
             cleanStr(body.excerpt_ar, 500),
-            '',
+            cleanStr(body.excerpt_en, 500),
+            cleanStr(body.content_ar, 20000),
+            cleanStr(body.content_en, 20000),
+            cleanUrl(body.cover_url, 400),
             status,
             publishedAt
           )
@@ -408,18 +602,24 @@ async function handleApi(request, env, url) {
         if (!body) return json({ error: 'Invalid JSON.' }, 400);
         const current = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(id).first();
         if (!current) return json({ error: 'المقال غير موجود.' }, 404);
-        const nextStatus = ALLOWED_POST_STATUSES.has(body.status) ? body.status : current.status;
+        const nextStatus = ALLOWED_PUBLISH_STATUSES.has(body.status) ? body.status : current.status;
         const nextPublished = nextStatus === 'published' ? (current.published_at || new Date().toISOString().slice(0, 10)) : null;
         await db
           .prepare(
             `UPDATE blog_posts
-             SET slug = ?, title_ar = ?, excerpt_ar = ?, status = ?, published_at = ?, updated_at = datetime('now')
+             SET slug = ?, title_ar = ?, title_en = ?, excerpt_ar = ?, excerpt_en = ?,
+                 content_ar = ?, content_en = ?, cover_url = ?, status = ?, published_at = ?, updated_at = datetime('now')
              WHERE id = ?`
           )
           .bind(
             slugify(body.slug ?? current.slug) || current.slug,
             cleanStr(body.title_ar ?? current.title_ar, 180),
+            cleanStr(body.title_en ?? current.title_en, 180),
             cleanStr(body.excerpt_ar ?? current.excerpt_ar, 500),
+            cleanStr(body.excerpt_en ?? current.excerpt_en, 500),
+            cleanStr(body.content_ar ?? current.content_ar, 20000),
+            cleanStr(body.content_en ?? current.content_en, 20000),
+            body.cover_url !== undefined ? cleanUrl(body.cover_url, 400) : (current.cover_url || ''),
             nextStatus,
             nextPublished,
             id

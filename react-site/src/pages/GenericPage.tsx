@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { useLocation } from 'react-router-dom'
 import { PageHero } from '../components/PageHero'
 import { Seo } from '../components/Seo'
+import { Tilt3DCard } from '../components/Tilt3DCard'
 import { getRoute } from '../data/routes'
 import { InquiryForm } from '../features/inquiry/InquiryForm'
 
@@ -14,7 +15,6 @@ const featureSets: Record<string, string[]> = {
   '/ar/maintenance-support/': ['الإصلاحات والتحديثات', 'الإضافات الصغيرة', 'الاستضافة والنسخ', 'دعم شهري أو منفرد'],
   '/ar/educational-platform/': ['الفيديو والامتحانات', 'الواجبات والحلول', 'اشتراكات وترميز', 'تقارير أولياء الأمور'],
   '/ar/qoura/': ['الأعضاء والاشتراكات', 'تسجيل QR', 'يعمل بدون إنترنت', 'نسخ Google Drive'],
-  '/ar/founder/': ['قيادة المنتج', 'التطوير والتصميم', 'بناء أنظمة مخصصة', 'الدعم بعد التسليم'],
 }
 
 export function GenericPage() {
@@ -35,11 +35,12 @@ export function GenericPage() {
     ? ['Requirements', 'Experience design', 'Implementation', 'Launch & support']
     : ['فهم المتطلب', 'تصميم التجربة', 'التنفيذ والاختبار', 'الإطلاق والدعم'])
   const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
+    '@type': 'Service',
     name: englishRoute.title,
     description: englishRoute.description,
     url: `https://koura.top${location.pathname}`,
+    provider: { '@id': 'https://koura.top/#organization' },
+    areaServed: 'EG',
     inLanguage: isEnglish ? 'en' : 'ar',
   }
 
@@ -50,20 +51,29 @@ export function GenericPage() {
       <section className="py-16 md:py-24">
         <div className="container-koura grid gap-12 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
-            <p className="mb-3 text-sm font-bold text-koura-orange">{isEnglish ? 'Clear scope' : 'نطاق واضح'}</p>
-            <h2 className="text-balance text-3xl font-extrabold leading-relaxed md:text-5xl">{isEnglish ? 'A system shaped around real operations, not a bloated template.' : 'حل مبني على استخدامك الحقيقي، لا قالب جاهز متضخم.'}</h2>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <p className="mb-3 text-xs font-black uppercase tracking-[0.16em] text-orange-400">
+              {isEnglish ? 'Clear scope' : 'نطاق واضح'}
+            </p>
+            <h2 className="display-font gradient-text text-balance text-3xl font-extrabold leading-relaxed md:text-5xl">
+              {isEnglish
+                ? 'A system shaped around real operations, not a bloated template.'
+                : 'حل مبني على استخدامك الحقيقي، لا قالب جاهز متضخم.'}
+            </h2>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {features.map((feature, index) => (
                 <motion.div
                   key={feature}
-                  initial={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.5 }}
+                  viewport={{ once: true, amount: 0.4 }}
                   transition={{ delay: index * 0.06 }}
-                  className="border border-[#e4e7ec] p-5"
                 >
-                  <span className="text-koura-orange">0{index + 1}</span>
-                  <h3 className="mt-3 font-extrabold">{feature}</h3>
+                  <Tilt3DCard className="glass-panel h-full rounded-2xl p-6">
+                    <div className="tilt-3d-inner">
+                      <span className="gradient-text-orange text-xs font-black">0{index + 1}</span>
+                      <h3 className="mt-3 text-lg font-extrabold text-white">{feature}</h3>
+                    </div>
+                  </Tilt3DCard>
                 </motion.div>
               ))}
             </div>
