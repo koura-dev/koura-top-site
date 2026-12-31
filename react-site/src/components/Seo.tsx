@@ -54,6 +54,54 @@ function buildBreadcrumb(path: string, title: string, isEn: boolean) {
   }
 }
 
+function buildGraph(input: {
+  path: string
+  title: string
+  description: string
+  type: 'website' | 'article'
+  jsonLd?: Record<string, unknown>
+  isEn: boolean
+  canonical: string
+}) {
+  const { path, title, description, type, jsonLd, isEn, canonical } = input
+  return [
+      {
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
+        name: 'KOURA',
+        alternateName: 'قوره للبرمجيات',
+        url: SITE_URL,
+        logo: `${SITE_URL}/icons/icon-512.png`,
+        image: OG_IMAGE,
+        telephone: '+201145237482',
+        email: 'koura.software@gmail.com',
+        areaServed: 'EG',
+        sameAs: [
+          'https://www.facebook.com/share/1Dnbn1jvce/',
+          'https://www.linkedin.com/in/mohmed-koura-56662b423',
+          'https://www.instagram.com/kourasoftware',
+        ],
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: 'KOURA',
+        inLanguage: isEn ? 'en' : 'ar',
+        publisher: { '@id': `${SITE_URL}/#organization` },
+      },
+      buildBreadcrumb(path, title, isEn),
+      jsonLd ?? {
+        '@type': type === 'article' ? 'Article' : 'WebPage',
+        name: title,
+        description,
+        url: canonical,
+        inLanguage: isEn ? 'en' : 'ar',
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+      },
+    ]
+}
+
 export function Seo({
   title,
   description,
@@ -62,8 +110,9 @@ export function Seo({
   type = 'website',
   jsonLd,
 }: SeoProps) {
+  const { canonical, arUrl, enUrl, isEn } = buildAlternates(path)
+
   useEffect(() => {
-    const { canonical, arUrl, enUrl, isEn } = buildAlternates(path)
     document.title = title
 
     const setMeta = (name: string, content: string) => {
@@ -124,55 +173,15 @@ export function Seo({
     setLink('alternate', enUrl, 'en')
     setLink('alternate', arUrl, 'x-default')
 
-    const graph: Record<string, unknown>[] = [
-      {
-        '@type': 'Organization',
-        '@id': `${SITE_URL}/#organization`,
-        name: 'KOURA',
-        alternateName: 'قوره للبرمجيات',
-        url: SITE_URL,
-        logo: `${SITE_URL}/icons/icon-512.png`,
-        image: OG_IMAGE,
-        telephone: '+201145237482',
-        email: 'koura.software@gmail.com',
-        areaServed: 'EG',
-        sameAs: [
-          'https://www.facebook.com/share/1Dnbn1jvce/',
-          'https://www.linkedin.com/in/mohmed-koura-56662b423',
-          'https://www.instagram.com/kourasoftware',
-        ],
-      },
-      {
-        '@type': 'WebSite',
-        '@id': `${SITE_URL}/#website`,
-        url: SITE_URL,
-        name: 'KOURA',
-        inLanguage: isEn ? 'en' : 'ar',
-        publisher: { '@id': `${SITE_URL}/#organization` },
-      },
-      buildBreadcrumb(path, title, isEn),
-      jsonLd ?? {
-        '@type': type === 'article' ? 'Article' : 'WebPage',
-        name: title,
-        description,
-        url: canonical,
-        inLanguage: isEn ? 'en' : 'ar',
-        isPartOf: { '@id': `${SITE_URL}/#website` },
-      },
-    ]
+  }, [description, keywords, path, title, type])
 
-    let script = document.querySelector<HTMLScriptElement>('script[data-react-jsonld]')
-    if (!script) {
-      script = document.createElement('script')
-      script.type = 'application/ld+json'
-      script.setAttribute('data-react-jsonld', 'true')
-      document.head.appendChild(script)
-    }
-    script.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@graph': graph,
-    })
-  }, [description, jsonLd, keywords, path, title, type])
+  const graph = buildGraph({ path, title, description, type, jsonLd, isEn, canonical })
 
-  return null
+  return (
+    <script
+      type="application/ld+json"
+      data-react-jsonld="true"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }) }}
+    />
+  )
 }

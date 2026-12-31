@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://koura.top/ar/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://koura.top/ar/"/>
@@ -9,17 +8,15 @@
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
-  <url>
-    <loc>https://koura.top/en/</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://koura.top/ar/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://koura.top/en/"/>
-    <lastmod>2026-12-31</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
-  </url>
   <url><loc>https://koura.top/ar/services/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
   <url><loc>https://koura.top/ar/work/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
   <url><loc>https://koura.top/ar/about/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url>
+    <loc>https://koura.top/ar/founder/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
   <url><loc>https://koura.top/ar/contact/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
   <url><loc>https://koura.top/ar/web-development/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
   <url><loc>https://koura.top/ar/mobile-apps/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
@@ -35,9 +32,4 @@
   <url><loc>https://koura.top/ar/blog/website-cost-egypt/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>
   <url><loc>https://koura.top/ar/privacy/</loc><lastmod>2026-12-31</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
   <url><loc>https://koura.top/ar/terms/</loc><lastmod>2026-12-31</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://koura.top/en/services/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
-  <url><loc>https://koura.top/en/work/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
-  <url><loc>https://koura.top/en/about/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://koura.top/en/contact/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>
-  <url><loc>https://koura.top/en/blog/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.75</priority></url>
 </urlset>
