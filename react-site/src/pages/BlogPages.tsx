@@ -14,17 +14,18 @@ const defaultArticles = [
 ]
 
 export function BlogIndexPage() {
-  const [articles, setArticles] = useState(defaultArticles)
+  const [articles, setArticles] = useState<Array<{ title: string; summary: string; to: string; cover?: string }>>(defaultArticles)
 
   useEffect(() => {
     fetch('/api/public/posts')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { posts?: Array<{ slug: string; title_ar: string; excerpt_ar?: string }> } | null) => {
+      .then((data: { posts?: Array<{ slug: string; title_ar: string; excerpt_ar?: string; cover_url?: string }> } | null) => {
         if (!data?.posts?.length) return
         setArticles(
           data.posts.map((p) => ({
             title: p.title_ar,
             summary: p.excerpt_ar || '',
+            cover: p.cover_url || '',
             to: `/ar/blog/${p.slug}/`,
           })),
         )
@@ -48,6 +49,16 @@ export function BlogIndexPage() {
             >
               <Tilt3DCard className="glass-panel h-full rounded-3xl p-7">
                 <Link to={article.to} className="tilt-3d-inner flex h-full flex-col">
+                  {article.cover ? (
+                    <img
+                      src={article.cover}
+                      alt={article.title}
+                      width={1200}
+                      height={630}
+                      loading="lazy"
+                      className="mb-5 aspect-[1200/630] w-full rounded-2xl object-cover"
+                    />
+                  ) : null}
                   <span className="gradient-text-orange text-xs font-black">0{index + 1}</span>
                   <h2 className="mt-5 text-2xl font-extrabold leading-relaxed text-white">{article.title}</h2>
                   <p className="mt-4 flex-1 leading-8 text-stone-300">{article.summary}</p>
