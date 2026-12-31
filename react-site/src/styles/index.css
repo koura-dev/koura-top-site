@@ -219,6 +219,135 @@ img {
   transform-origin: center;
 }
 
+/* CSS 3D hero — no WebGL, no heavy model */
+.scene-3d {
+  --mx: 0;
+  --my: 0;
+  perspective: 1200px;
+  perspective-origin: 50% 50%;
+}
+
+.mark-stage {
+  position: relative;
+  width: min(520px, 38vw);
+  height: 520px;
+  transform-style: preserve-3d;
+  transform:
+    rotateX(calc(var(--my) * -7deg))
+    rotateY(calc(var(--mx) * 9deg));
+  transition: transform 0.12s linear;
+}
+
+.mark-stage__grid {
+  position: absolute;
+  inset: 58px 10px 38px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(rgba(248, 113, 21, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(248, 113, 21, 0.11) 1px, transparent 1px);
+  background-size: 38px 38px;
+  transform: rotateX(58deg) translateZ(-40px) scale(1.18);
+  mask-image: linear-gradient(to bottom, transparent 5%, black 46%, transparent 92%);
+  border-radius: 50%;
+}
+
+.mark-stage__core {
+  position: absolute;
+  inset: 80px 48px 54px;
+  display: grid;
+  place-items: center;
+  transform: translateZ(72px) scale(1);
+  transform-style: preserve-3d;
+  animation: core-float 6.5s ease-in-out infinite;
+}
+
+.mark-stage__core img {
+  width: 100%;
+  filter: drop-shadow(0 26px 42px rgba(248, 113, 21, 0.24));
+}
+
+.mark-stage__orbit {
+  position: absolute;
+  border: 1px solid rgba(248, 113, 21, 0.24);
+  border-radius: 999px;
+  transform-style: preserve-3d;
+  box-shadow: 0 0 25px rgba(248, 113, 21, 0.06);
+}
+
+.mark-stage__orbit--one {
+  inset: 112px 34px 92px;
+  transform: rotateX(68deg) rotateZ(8deg) translateZ(28px);
+  animation: orbit-tilt-one 12s linear infinite;
+}
+
+.mark-stage__orbit--two {
+  inset: 72px 62px 52px;
+  transform: rotateY(64deg) rotateZ(-12deg) translateZ(46px);
+  animation: orbit-tilt-two 16s linear infinite;
+}
+
+.mark-stage__panel {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 14, 25, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.24);
+}
+
+.mark-stage__panel--one {
+  width: 58px;
+  right: 28px;
+  top: 110px;
+  transform: translateZ(94px) rotateY(-10deg);
+  color: #f87115;
+}
+
+.mark-stage__panel--two {
+  width: 94px;
+  left: 18px;
+  bottom: 112px;
+  transform: translateZ(118px) rotateY(8deg);
+}
+
+.mark-stage__shadow {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 48px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(248, 113, 21, 0.18);
+  filter: blur(20px);
+  transform: translateZ(-10px);
+  animation: shadow-breathe 6.5s ease-in-out infinite;
+}
+
+@keyframes core-float {
+  0%, 100% { transform: translateZ(72px) translateY(0) rotateZ(-0.5deg); }
+  50% { transform: translateZ(72px) translateY(-18px) rotateZ(0.5deg); }
+}
+
+@keyframes orbit-tilt-one {
+  to { transform: rotateX(68deg) rotateZ(368deg) translateZ(28px); }
+}
+
+@keyframes orbit-tilt-two {
+  to { transform: rotateY(64deg) rotateZ(348deg) translateZ(46px); }
+}
+
+@keyframes shadow-breathe {
+  0%, 100% { transform: translateZ(-10px) scaleX(0.78); opacity: 0.5; }
+  50% { transform: translateZ(-10px) scaleX(1); opacity: 0.8; }
+}
+
 .particle {
   position: absolute;
   width: 3px;

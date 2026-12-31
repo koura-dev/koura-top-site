@@ -35,7 +35,22 @@ export function HomePage() {
           inLanguage: 'ar',
         }}
       />
-      <section className="scene relative min-h-[720px] bg-koura-ink text-white" data-scene="hero">
+      <section
+        className="scene scene-3d relative min-h-[720px] bg-koura-ink text-white"
+        data-scene="hero"
+        onPointerMove={(event) => {
+          if (event.pointerType === 'touch') return
+          const rect = event.currentTarget.getBoundingClientRect()
+          const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2
+          const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2
+          event.currentTarget.style.setProperty('--mx', x.toFixed(3))
+          event.currentTarget.style.setProperty('--my', y.toFixed(3))
+        }}
+        onPointerLeave={(event) => {
+          event.currentTarget.style.setProperty('--mx', '0')
+          event.currentTarget.style.setProperty('--my', '0')
+        }}
+      >
         <div className="scene-layer depth-0 cinematic-grid absolute inset-0" data-depth="0" aria-hidden="true" />
         <div className="scene-layer depth-1 absolute -left-28 top-20" data-depth="1" aria-hidden="true">
           <div className="hero-glow" />
@@ -78,10 +93,16 @@ export function HomePage() {
             </ul>
           </motion.div>
           <motion.div data-depth="3" className="scene-layer depth-3 relative hidden lg:grid" initial={{ opacity: 0, scale: 0.78, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 1, ease: [0.2, 0.7, 0.2, 1] }}>
-            <div className="relative grid aspect-[1.25] place-items-center">
-              <div className="absolute inset-8 border border-white/10" />
-              <img src="/assets/img/mark.png" alt="" className="hero-mark w-[88%]" />
-              <div className="absolute inset-x-12 bottom-8 h-px bg-gradient-to-r from-transparent via-koura-orange/70 to-transparent" />
+            <div className="mark-stage" aria-hidden="true">
+              <div className="mark-stage__grid" />
+              <div className="mark-stage__orbit mark-stage__orbit--one" />
+              <div className="mark-stage__orbit mark-stage__orbit--two" />
+              <div className="mark-stage__core">
+                <img src="/assets/img/mark.png" alt="" />
+              </div>
+              <div className="mark-stage__panel mark-stage__panel--one">01</div>
+              <div className="mark-stage__panel mark-stage__panel--two">KOURA</div>
+              <div className="mark-stage__shadow" />
             </div>
           </motion.div>
         </div>
