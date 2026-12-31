@@ -388,28 +388,10 @@ async function handleApi(request, env, url) {
   }
 
   // Protected admin routes.
-  // Public media: uploaded images, served from D1 with a long cache.
-  if (path.startsWith('/media/') && method === 'GET') {
-    const id = Number(path.slice('/media/'.length).split('.')[0]);
-    if (!Number.isFinite(id) || id <= 0) return new Response('Not found', { status: 404 });
-    try {
-      const row = await db.prepare('SELECT mime, data FROM media WHERE id = ?').bind(id).first();
-      if (!row || !row.data) return new Response('Not found', { status: 404 });
-      return new Response(row.data, {
-        headers: {
-          'content-type': row.mime || 'application/octet-stream',
-          'cache-control': 'public, max-age=31536000, immutable',
-          'x-robots-tag': 'noindex',
-        },
-      });
-    } catch {
-      return new Response('Not found', { status: 404 });
-    }
-  }
-
   if (path.startsWith('/api/admin/')) {
     const user = await getSessionUser(request, db);
     if (!user) return json({ error: 'يلزم تسجيل الدخول.' }, 401);
+    await ensureExtraSchema(db);
 
     // Media library: list.
     if (path === '/api/admin/uploads' && method === 'GET') {
@@ -764,12 +746,37 @@ async function handleApi(request, env, url) {
   return json({ error: 'API endpoint not found.' }, 404);
 }
 
+
+async function serveMedia(env, url) {
+  const db = env.DB;
+  if (!db) return new Response('Not found', { status: 404 });
+  const id = Number(url.pathname.slice('/media/'.length).split('.')[0]);
+  if (!Number.isFinite(id) || id <= 0) return new Response('Not found', { status: 404 });
+  try {
+    const row = await db.prepare('SELECT mime, data FROM media WHERE id = ?').bind(id).first();
+    if (!row || !row.data) return new Response('Not found', { status: 404 });
+    return new Response(row.data, {
+      headers: {
+        'content-type': row.mime || 'application/octet-stream',
+        'cache-control': 'public, max-age=31536000, immutable',
+        'x-robots-tag': 'noindex',
+      },
+    });
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith('/api/')) {
       return handleApi(request, env, url);
+    }
+
+    if (url.pathname.startsWith('/media/')) {
+      return serveMedia(env, url);
     }
 
     const englishPath = url.pathname === '/en'
