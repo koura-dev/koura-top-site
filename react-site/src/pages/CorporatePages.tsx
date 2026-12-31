@@ -375,15 +375,53 @@ function AboutPage({ isEnglish, prefix }: { isEnglish: boolean; prefix: string }
 function ContactPage({ isEnglish }: { isEnglish: boolean }) {
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const [sending, setSending] = useState(false)
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    if (String(form.get('name') || '').trim().length < 2) {
+    const name = String(form.get('name') || '').trim()
+    if (name.length < 2) {
       setError(isEnglish ? 'Please enter your name.' : 'اكتب اسمك من فضلك.')
       return
     }
     setError('')
-    setSent(true)
+    setSending(true)
+    // The request has to be stored before we tell the visitor it was sent.
+    const details = [
+      form.get('business') ? `${isEnglish ? 'Business' : 'النشاط'}: ${form.get('business')}` : '',
+      form.get('email') ? `${isEnglish ? 'Email' : 'البريد'}: ${form.get('email')}` : '',
+      String(form.get('description') || ''),
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 2000)
+    try {
+      const response = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          whatsapp: String(form.get('phone') || ''),
+          project_type: String(form.get('service') || ''),
+          project_size: '',
+          languages: '',
+          details,
+          locale: isEnglish ? 'en' : 'ar',
+          page_url: window.location.pathname,
+          website: '',
+        }),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setSent(true)
+    } catch {
+      setError(
+        isEnglish
+          ? 'We could not save your request. Please send it on WhatsApp so it is not lost.'
+          : 'لم نتمكن من حفظ طلبك. ابعته على واتساب من فضلك عشان ما يضيعش.'
+      )
+    } finally {
+      setSending(false)
+    }
   }
   return (
     <>
@@ -456,8 +494,10 @@ function ContactPage({ isEnglish }: { isEnglish: boolean }) {
             </label>
             {error && <p role="alert" className="text-sm font-bold text-rose-400 md:col-span-2">{error}</p>}
             {sent && <p role="status" className="text-sm font-bold text-orange-300 md:col-span-2">{isEnglish ? 'Your request is ready to review.' : 'تم تجهيز طلبك للمراجعة.'}</p>}
-            <button type="submit" className="koura-primary md:col-span-2">
-              {isEnglish ? 'Send project details' : 'أرسل تفاصيل المشروع'}
+            <button type="submit" disabled={sending} className="koura-primary md:col-span-2 disabled:opacity-60">
+              {sending
+                ? (isEnglish ? 'Sending…' : 'بيتبعت…')
+                : (isEnglish ? 'Send project details' : 'أرسل تفاصيل المشروع')}
               {isEnglish ? <ArrowRight size={17} /> : <ArrowLeft size={17} />}
             </button>
           </form>
