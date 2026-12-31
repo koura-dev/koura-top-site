@@ -290,7 +290,7 @@ export function PublicLayout() {
         </div>
         <div className="container-koura mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-stone-500">
           <span>{isEnglish ? '© 2026 KOURA — Software Solutions' : '© 2026 KOURA — قوره للبرمجيات'}</span>
-          <span className="gradient-text-orange font-bold">{isEnglish ? 'Built in 3D · Egypt' : 'مصمم بتجربة ثلاثية الأبعاد · مصر'}</span>
+          <span className="gradient-text-orange font-bold">{isEnglish ? 'Built in 3D · Egypt' : 'تجربة ثلاثية الأبعاد · مصر'}</span>
         </div>
       </footer>
     </div>
