@@ -826,7 +826,19 @@ export default {
 
     // A post written in the admin has no prerendered file until the next build.
     // Serve the blog shell so the client router loads it instead of a 404.
-    if (res.status === 404 && /^\/ar\/blog\/[^/]+\/?$/.test(url.pathname)) {
+    const blogMatch = url.pathname.match(/^\/ar\/blog\/([^/]+)\/?$/);
+    if (res.status === 404 && blogMatch) {
+      // Only fall back for a post that really exists, so a typo still 404s.
+      let exists = false;
+      try {
+        const row = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ? AND status = 'published'")
+          .bind(decodeURIComponent(blogMatch[1]).toLowerCase())
+          .first();
+        exists = Boolean(row);
+      } catch {
+        exists = false;
+      }
+      if (!exists) return res;
       const shell = await env.ASSETS.fetch(new URL('/ar/blog/index.html', url.origin));
       if (shell.ok) {
         const h = new Headers(shell.headers);

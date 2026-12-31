@@ -58,6 +58,25 @@ try {
   console.warn('Could not reach the posts API; using the static article list.', error.message)
 }
 
+// The list endpoint leaves the body out, so pull each post's full record.
+if (dbPosts.length) {
+  const apiBase = process.env.KOURA_API || SITE_URL
+  dbPosts = await Promise.all(
+    dbPosts.map(async (post) => {
+      try {
+        const res = await fetch(`${apiBase}/api/public/posts/${encodeURIComponent(post.slug)}`, {
+          headers: { accept: 'application/json' },
+        })
+        if (!res.ok) return post
+        const data = await res.json()
+        return data.post ? { ...post, ...data.post } : post
+      } catch {
+        return post
+      }
+    }),
+  )
+}
+
 if (!dbPosts.length) {
   routes.push(...FALLBACK_ARTICLES)
 } else {
