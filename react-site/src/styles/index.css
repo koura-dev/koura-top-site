@@ -794,3 +794,16 @@ img {
     animation: none !important;
   }
 }
+
+/* Decorative layers inside a tilt card must keep their own positioning:
+   .tilt-3d-card > * forces position: relative on every direct child. */
+.tilt-3d-card > .absolute {
+  position: absolute;
+}
+
+/* Mobile tap targets: footer links were 26px tall. */
+footer li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
