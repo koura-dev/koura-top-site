@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { LayoutDashboard, LogOut, Mail, Settings, FileText, Menu, Briefcase, Image } from 'lucide-react'
+import { LayoutDashboard, LogOut, Mail, Settings, FileText, Menu, Briefcase, Image, ExternalLink } from 'lucide-react'
 import { api } from '../../services/api'
-import { InquiriesTab, MediaTab, OverviewTab, PostsTab, ProjectsTab, SettingsTab } from './AdminTabs'
+import { AdsTab, InquiriesTab, MediaTab, OverviewTab, PostsTab, ProjectsTab, SettingsTab } from './AdminTabs'
 
-type Tab = 'overview' | 'inquiries' | 'projects' | 'posts' | 'media' | 'settings'
+type Tab = 'overview' | 'inquiries' | 'projects' | 'posts' | 'media' | 'ads' | 'settings'
 
 const tabLabels: Record<Tab, string> = {
   overview: 'نظرة عامة',
@@ -12,6 +12,7 @@ const tabLabels: Record<Tab, string> = {
   projects: 'المشاريع',
   posts: 'مقالات المدونة',
   media: 'الصور',
+  ads: 'الإعلانات',
   settings: 'إعدادات الموقع',
 }
 
@@ -139,6 +140,7 @@ export function AdminApp() {
             ['projects', Briefcase, 'المشاريع'],
             ['posts', FileText, 'مقالات المدونة'],
             ['media', Image, 'الصور'],
+            ['ads', ExternalLink, 'الإعلانات'],
             ['settings', Settings, 'إعدادات الموقع'],
           ] as [Tab, typeof LayoutDashboard, string][]).map(([tab, Icon, label]) => (
             <button
@@ -182,6 +184,7 @@ export function AdminApp() {
           {activeTab === 'overview' && <OverviewTab />}
           {activeTab === 'inquiries' && <InquiriesTab />}
           {activeTab === 'media' && <MediaTab />}
+          {activeTab === 'ads' && <AdsTab />}
           {activeTab === 'projects' && <ProjectsTab />}
           {activeTab === 'posts' && <PostsTab />}
           {activeTab === 'settings' && <SettingsTab />}

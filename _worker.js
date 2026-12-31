@@ -216,6 +216,22 @@ async function ensureExtraSchema(db) {
   } catch {
     // Ignore if already exists.
   }
+  try {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS ads (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL DEFAULT '',
+          image_url TEXT NOT NULL DEFAULT '',
+          target_url TEXT NOT NULL DEFAULT '',
+          active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists.
+  }
   const cols = [
     "ALTER TABLE blog_posts ADD COLUMN content_ar TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE blog_posts ADD COLUMN content_en TEXT NOT NULL DEFAULT ''",
@@ -254,6 +270,14 @@ async function handleApi(request, env, url, ctx) {
   await ensureExtraSchema(db);
 
   // ===== Public read-only endpoints for published content =====
+  // Ads: only the active ones, newest first, for the article slot.
+  if (path === '/api/public/ads' && method === 'GET') {
+    const res = await db
+      .prepare('SELECT id, title, image_url, target_url FROM ads WHERE active = 1 ORDER BY id DESC LIMIT 5')
+      .all();
+    return json({ ads: res.results || [] }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
   if (path === '/api/public/projects' && method === 'GET') {
     const res = await db
       .prepare(
@@ -454,6 +478,60 @@ async function handleApi(request, env, url, ctx) {
       await db.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
       await logAudit(db, user.id, 'delete', 'media', String(id));
       return json({ ok: true });
+    }
+
+    // Ads: list, create, update, delete.
+    if (path === '/api/admin/ads' && method === 'GET') {
+      const res = await db.prepare('SELECT * FROM ads ORDER BY id DESC').all();
+      return json({ ads: res.results || [] });
+    }
+
+    if (path === '/api/admin/ads' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const imageUrl = cleanUrl(body.image_url, 400);
+      const targetUrl = cleanUrl(body.target_url, 400);
+      if (!imageUrl) return json({ error: 'اختر صورة للإعلان.' }, 400);
+      if (!targetUrl) return json({ error: 'رابط الإعلان مطلوب.' }, 400);
+      const title = cleanStr(body.title, 160);
+      const active = body.active === false || body.active === 0 ? 0 : 1;
+      const res = await db
+        .prepare('INSERT INTO ads (title, image_url, target_url, active) VALUES (?, ?, ?, ?)')
+        .bind(title, imageUrl, targetUrl, active)
+        .run();
+      await logAudit(db, user.id, 'create', 'ad', String(res.meta?.last_row_id ?? ''));
+      const ad = await db.prepare('SELECT * FROM ads WHERE id = ?').bind(res.meta?.last_row_id).first();
+      return json({ ok: true, ad }, 201);
+    }
+
+    const adMatch = path.match(/^\/api\/admin\/ads\/(\d+)$/);
+    if (adMatch) {
+      const id = Number(adMatch[1]);
+      if (method === 'PATCH') {
+        const body = await readJsonBody(request);
+        if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+        const current = await db.prepare('SELECT * FROM ads WHERE id = ?').bind(id).first();
+        if (!current) return json({ error: 'الإعلان غير موجود.' }, 404);
+        const active = body.active === undefined ? current.active : body.active ? 1 : 0;
+        await db
+          .prepare('UPDATE ads SET title = ?, image_url = ?, target_url = ?, active = ? WHERE id = ?')
+          .bind(
+            cleanStr(body.title ?? current.title, 160),
+            cleanUrl(body.image_url ?? current.image_url, 400) || current.image_url,
+            cleanUrl(body.target_url ?? current.target_url, 400) || current.target_url,
+            active,
+            id
+          )
+          .run();
+        await logAudit(db, user.id, 'update', 'ad', String(id));
+        const ad = await db.prepare('SELECT * FROM ads WHERE id = ?').bind(id).first();
+        return json({ ok: true, ad });
+      }
+      if (method === 'DELETE') {
+        await db.prepare('DELETE FROM ads WHERE id = ?').bind(id).run();
+        await logAudit(db, user.id, 'delete', 'ad', String(id));
+        return json({ ok: true });
+      }
     }
 
     // Overview KPIs + recent logs.

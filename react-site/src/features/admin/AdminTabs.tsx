@@ -672,3 +672,149 @@ export function MediaTab() {
     </div>
   )
 }
+
+type Ad = { id: number; title: string; image_url: string; target_url: string; active: number; created_at: string }
+
+export function AdsTab() {
+  const [ads, setAds] = useState<Ad[]>([])
+  const [uploads, setUploads] = useState<Upload[]>([])
+  const [title, setTitle] = useState('')
+  const [imageUrl, setImageUrl] = useState('')
+  const [targetUrl, setTargetUrl] = useState('')
+  const [active, setActive] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const load = async () => {
+    const [adData, mediaData] = await Promise.all([
+      api<{ ads: Ad[] }>('/api/admin/ads'),
+      api<{ uploads: Upload[] }>('/api/admin/uploads'),
+    ])
+    setAds(adData.ads)
+    setUploads(mediaData.uploads)
+  }
+
+  useEffect(() => {
+    load().catch(() => setMessage('تعذر تحميل الإعلانات.'))
+  }, [])
+
+  const onFiles = async (files: FileList | null) => {
+    if (!files || !files.length) return
+    setBusy(true)
+    try {
+      const compressed = await compressImage(files[0])
+      const created = await api<{ url: string }>('/api/admin/uploads', {
+        method: 'POST',
+        body: JSON.stringify(compressed),
+      })
+      setImageUrl(created.url)
+      await load()
+    } catch (error) {
+      setMessage(`تعذر رفع الصورة: ${(error as Error).message}`)
+    }
+    setBusy(false)
+  }
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api('/api/admin/ads', {
+        method: 'POST',
+        body: JSON.stringify({ title, image_url: imageUrl, target_url: targetUrl, active }),
+      })
+      setTitle('')
+      setImageUrl('')
+      setTargetUrl('')
+      setActive(true)
+      await load()
+      setMessage('تم حفظ الإعلان.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر حفظ الإعلان.')
+    }
+  }
+
+  const toggle = async (ad: Ad) => {
+    await api(`/api/admin/ads/${ad.id}`, { method: 'PATCH', body: JSON.stringify({ active: !ad.active }) })
+    await load().catch(() => undefined)
+  }
+
+  const remove = async (id: number) => {
+    await api(`/api/admin/ads/${id}`, { method: 'DELETE' })
+    await load().catch(() => undefined)
+  }
+
+  return (
+    <div className="grid gap-6">
+      <form onSubmit={save} className="glass-panel grid gap-4 rounded-2xl p-6">
+        <div>
+          <h2 className="text-lg font-bold text-white">الإعلانات</h2>
+          <p className="mt-2 text-sm leading-7 text-stone-300">
+            الإعلان النشط يظهر داخل صفحات المقالات فقط، مش في الرئيسية ولا صفحات الخدمات ولا المدونة. ارفع صورة أو اختر واحدة من مكتبة الصور، وحط رابط الوجهة.
+          </p>
+        </div>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>اسم الإعلان (اختياري)</span>
+          <input value={title} onChange={(event) => setTitle(event.target.value)} className={inputCls} placeholder="مثال: عرض Qoura" />
+        </label>
+
+        <div className="grid gap-2 text-sm text-stone-200">
+          <span>صورة الإعلان</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="koura-secondary cursor-pointer text-xs">
+              {busy ? 'بيتم الرفع…' : 'ارفع صورة من الجهاز'}
+              <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={(event) => onFiles(event.target.files)} />
+            </label>
+            <select value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} className={inputCls} style={{ maxWidth: 320 }}>
+              <option value="">اختر من مكتبة الصور</option>
+              {uploads.map((item) => (
+                <option key={item.id} value={item.url}>
+                  {item.filename}
+                </option>
+              ))}
+            </select>
+          </div>
+          {imageUrl && <img src={imageUrl} alt="معاينة الإعلان" className="mt-2 max-h-40 w-auto rounded-xl border border-white/10" />}
+        </div>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>رابط الوجهة</span>
+          <input value={targetUrl} onChange={(event) => setTargetUrl(event.target.value)} dir="ltr" className={inputCls} placeholder="https://example.com" />
+        </label>
+
+        <label className="flex items-center gap-3 text-sm text-stone-200">
+          <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
+          <span>نشط الآن</span>
+        </label>
+
+        <button type="submit" className="koura-primary justify-self-start">حفظ الإعلان</button>
+        {message && <p className="text-sm font-bold text-orange-300">{message}</p>}
+      </form>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {ads.map((ad) => (
+          <div key={ad.id} className="glass-panel overflow-hidden rounded-2xl">
+            <img src={ad.image_url} alt={ad.title || 'إعلان'} className="h-40 w-full object-cover" loading="lazy" />
+            <div className="grid gap-2 p-4">
+              <p className="truncate text-sm font-bold text-white">{ad.title || 'بدون اسم'}</p>
+              <p className="truncate text-xs text-stone-400" dir="ltr">{ad.target_url}</p>
+              <p className={`text-xs font-bold ${ad.active ? 'text-emerald-300' : 'text-stone-500'}`}>
+                {ad.active ? 'نشط' : 'متوقف'}
+              </p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => toggle(ad)} className="koura-secondary flex-1 text-xs">
+                  {ad.active ? 'إيقاف' : 'تنشيط'}
+                </button>
+                <button type="button" onClick={() => remove(ad.id)} className="rounded-full border border-rose-400/40 px-3 text-xs text-rose-300">
+                  حذف
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {!ads.length && <p className="text-sm text-stone-400">لا توجد إعلانات بعد.</p>}
+    </div>
+  )
+}

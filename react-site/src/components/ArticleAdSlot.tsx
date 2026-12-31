@@ -3,6 +3,8 @@ import { articleAd, isArticleAdConfigured } from '../config/ads'
 
 const ADSENSE_SRC = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'
 
+type Ad = { id: number; title: string; image_url: string; target_url: string }
+
 function useIsMobile() {
   const [mobile, setMobile] = useState(() =>
     typeof window === 'undefined' ? false : window.matchMedia('(max-width: 767px)').matches,
@@ -16,15 +18,11 @@ function useIsMobile() {
   return mobile
 }
 
-/**
- * One ad slot, rendered only inside an article body. Renders nothing at all
- * unless src/config/ads.ts is filled in.
- */
-export function ArticleAdSlot() {
+/** The AdSense unit, only when a slot id is configured. */
+function AdsenseUnit() {
   const holder = useRef<HTMLDivElement>(null)
   const mobile = useIsMobile()
-  const configured = isArticleAdConfigured()
-  const allowed = configured && (!mobile || articleAd.showOnMobile)
+  const allowed = isArticleAdConfigured() && (!mobile || articleAd.showOnMobile)
 
   useEffect(() => {
     if (!allowed || !holder.current) return
@@ -74,5 +72,53 @@ export function ArticleAdSlot() {
       aria-hidden="true"
       ref={holder}
     />
+  )
+}
+
+/**
+ * The ad slot inside an article body. Shows the shop's own ad when one is active
+ * in the admin, and the AdSense unit under it when a slot id is configured.
+ * Renders nothing at all when neither exists, so the article closes up.
+ */
+export function ArticleAdSlot() {
+  const [ad, setAd] = useState<Ad | null>(null)
+
+  useEffect(() => {
+    fetch('/api/public/ads')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ads?: Ad[] } | null) => {
+        if (data?.ads?.length) setAd(data.ads[0])
+      })
+      .catch(() => undefined)
+  }, [])
+
+  const adsense = isArticleAdConfigured()
+  if (!ad && !adsense) return null
+
+  return (
+    <div className="article-ads">
+      {ad ? (
+        <figure className="my-10">
+          <a
+            href={ad.target_url}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            className="block overflow-hidden rounded-2xl border border-white/10 transition hover:border-orange-400/40"
+          >
+            <img
+              src={ad.image_url}
+              alt={ad.title || 'إعلان'}
+              loading="lazy"
+              className="block h-auto w-full object-cover"
+              style={{ aspectRatio: '1200 / 630' }}
+            />
+          </a>
+          <figcaption className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">
+            إعلان
+          </figcaption>
+        </figure>
+      ) : null}
+      <AdsenseUnit />
+    </div>
   )
 }
