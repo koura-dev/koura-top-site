@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -138,6 +138,48 @@ function initialPost(slug?: string): DynamicPost | null {
   return null
 }
 
+// A bare URL in an article body should be a link, not text he has to copy.
+// Markdown links win where they exist, so nothing gets wrapped twice.
+const LINK_PATTERN = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>"']+)/g
+
+function isInternalLink(href: string) {
+  try {
+    const host = new URL(href).hostname
+    return host === 'koura.top' || host.endsWith('.koura.top')
+  } catch {
+    return false
+  }
+}
+
+function renderLinkedText(text: string): ReactNode[] {
+  const nodes: ReactNode[] = []
+  let cursor = 0
+  LINK_PATTERN.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = LINK_PATTERN.exec(text)) !== null) {
+    if (match.index > cursor) nodes.push(text.slice(cursor, match.index))
+    const label = match[1]
+    const raw = (match[2] || match[3] || '').trim()
+    const href = match[2] ? raw : raw.replace(/[.,;:!?)\]]+$/, '')
+    const internal = isInternalLink(href)
+    nodes.push(
+      <a
+        key={`${match.index}-${href}`}
+        href={href}
+        className="article-link text-orange-300 underline decoration-orange-300/50 underline-offset-4 transition hover:text-orange-200"
+        style={{ overflowWrap: 'anywhere' }}
+        {...(internal ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
+      >
+        {label || href}
+      </a>,
+    )
+    if (!match[2] && raw.length > href.length) nodes.push(raw.slice(href.length))
+    cursor = match.index + match[0].length
+  }
+  if (cursor < text.length) nodes.push(text.slice(cursor))
+  return nodes
+}
+
 export function BlogArticlePage() {
   const location = useLocation()
   const { slug } = useParams()
@@ -199,14 +241,14 @@ export function BlogArticlePage() {
             {blocks
               ? blocks.map((block, idx) => (
                   <Fragment key={idx}>
-                    {block.kind === 'h2' ? <h2>{block.text}</h2> : <p>{block.text}</p>}
+                    {block.kind === 'h2' ? <h2>{block.text}</h2> : <p>{renderLinkedText(block.text)}</p>}
                     {idx === 2 && <ArticleAdSlot />}
                   </Fragment>
                 ))
               : staticArticle?.sections.map(([heading, text], index) => (
                   <section key={heading}>
                     <h2>{heading}</h2>
-                    <p>{text}</p>
+                    <p>{renderLinkedText(text)}</p>
                     {index === 0 && <ArticleAdSlot />}
                   </section>
                 ))}
