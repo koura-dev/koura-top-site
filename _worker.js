@@ -822,6 +822,15 @@ export default {
       });
     }
 
+    // Old store listings and app builds link the exact .html URLs. Pages serves the
+    // extensionless file, so answer the .html path with that same content.
+    if (request.method === 'GET' && url.pathname.endsWith('.html')) {
+      const bare = new URL(url);
+      bare.pathname = url.pathname.slice(0, -5);
+      const probed = await env.ASSETS.fetch(new Request(bare.toString(), request));
+      if (probed.ok) return probed;
+    }
+
     let res = await env.ASSETS.fetch(request);
 
     // A post written in the admin has no prerendered file until the next build.

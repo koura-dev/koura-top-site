@@ -110,7 +110,7 @@ export function Seo({
   type = 'website',
   jsonLd,
 }: SeoProps) {
-  const { canonical, arUrl, enUrl, isEn } = buildAlternates(path)
+  const { canonical, arUrl, isEn } = buildAlternates(path)
 
   useEffect(() => {
     document.title = title
@@ -170,7 +170,6 @@ export function Seo({
 
     setLink('canonical', canonical)
     setLink('alternate', arUrl, 'ar')
-    setLink('alternate', enUrl, 'en')
     setLink('alternate', arUrl, 'x-default')
 
   }, [description, keywords, path, title, type])

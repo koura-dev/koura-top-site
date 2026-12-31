@@ -160,9 +160,7 @@ for (const [route, title, description] of routes) {
     `<meta name="twitter:image" content="${OG_IMAGE}">`,
     `<link rel="canonical" href="${canonical}">`,
     `<link rel="alternate" hreflang="ar" href="${arUrl}">`,
-    `<link rel="alternate" hreflang="en" href="${enUrl}">`,
     `<link rel="alternate" hreflang="x-default" href="${arUrl}">`,
-    `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`,
   ].join('\n')
 
   const html = template
