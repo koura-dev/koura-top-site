@@ -423,9 +423,11 @@ async function handleApi(request, env, url) {
         return json({ error: 'الصورة أكبر من 900 كيلوبايت بعد الضغط.' }, 413);
       }
       const filename = cleanStr(body.filename, 160) || 'image';
+      // Stored as base64 text: binding a Uint8Array makes D1 keep a
+      // comma-joined string instead of a blob, which corrupts the image.
       const res = await db
         .prepare('INSERT INTO media (filename, mime, size, data) VALUES (?, ?, ?, ?)')
-        .bind(filename, mime, bytes.byteLength, bytes)
+        .bind(filename, mime, bytes.byteLength, base64)
         .run();
       const id = res.meta?.last_row_id ?? null;
       await logAudit(db, user.id, 'upload', 'media', String(id));
@@ -747,6 +749,13 @@ async function handleApi(request, env, url) {
 }
 
 
+function base64ToBytes(base64) {
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
 async function serveMedia(env, url) {
   const db = env.DB;
   if (!db) return new Response('Not found', { status: 404 });
@@ -755,7 +764,9 @@ async function serveMedia(env, url) {
   try {
     const row = await db.prepare('SELECT mime, data FROM media WHERE id = ?').bind(id).first();
     if (!row || !row.data) return new Response('Not found', { status: 404 });
-    return new Response(row.data, {
+    const stored = row.data;
+    const bytes = typeof stored === 'string' ? base64ToBytes(stored) : new Uint8Array(stored);
+    return new Response(bytes, {
       headers: {
         'content-type': row.mime || 'application/octet-stream',
         'cache-control': 'public, max-age=31536000, immutable',
