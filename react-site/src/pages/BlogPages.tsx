@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { PageHero } from '../components/PageHero'
 import { Seo } from '../components/Seo'
 import { Tilt3DCard } from '../components/Tilt3DCard'
+import { ArticleAdSlot } from '../components/ArticleAdSlot'
 
 const defaultArticles = [
   { title: 'إمتى تحتاج شركتك إلى نظام مخصص؟', summary: 'متى يصبح القالب الجاهز غير مناسب لطريقة العمل اليومية؟', to: '/ar/blog/custom-software-egypt/' },
@@ -185,13 +186,17 @@ export function BlogArticlePage() {
               <img src={dynamicPost.cover_url} alt={title} className="mb-8 max-h-96 w-full rounded-2xl object-cover" />
             )}
             {blocks
-              ? blocks.map((block, idx) =>
-                  block.kind === 'h2' ? <h2 key={idx}>{block.text}</h2> : <p key={idx}>{block.text}</p>,
-                )
-              : staticArticle?.sections.map(([heading, text]) => (
+              ? blocks.map((block, idx) => (
+                  <Fragment key={idx}>
+                    {block.kind === 'h2' ? <h2>{block.text}</h2> : <p>{block.text}</p>}
+                    {idx === 2 && <ArticleAdSlot />}
+                  </Fragment>
+                ))
+              : staticArticle?.sections.map(([heading, text], index) => (
                   <section key={heading}>
                     <h2>{heading}</h2>
                     <p>{text}</p>
+                    {index === 0 && <ArticleAdSlot />}
                   </section>
                 ))}
             <Link to="/ar/blog/" className="koura-secondary mt-8">العودة للمدونة</Link>
