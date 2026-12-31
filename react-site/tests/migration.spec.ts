@@ -17,6 +17,15 @@ const routes = [
   '/ar/blog/website-cost-egypt/',
   '/ar/privacy/',
   '/ar/terms/',
+  '/ar/services/',
+  '/ar/work/',
+  '/ar/about/',
+  '/ar/contact/',
+  '/en/',
+  '/en/services/',
+  '/en/work/',
+  '/en/about/',
+  '/en/contact/',
 ]
 
 test.describe('prerendered Arabic routes', () => {
@@ -31,7 +40,7 @@ test.describe('prerendered Arabic routes', () => {
 
       await page.setViewportSize({ width: 1366, height: 900 })
       await page.goto(route)
-      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+      await expect(page.locator('html')).toHaveAttribute('dir', route.startsWith('/en/') ? 'ltr' : 'rtl')
       await expect(page.locator('h1')).toBeVisible()
       await expect(page.locator('body')).not.toContainText('Get started')
     })
@@ -59,8 +68,8 @@ test('mobile navigation opens and closes', async ({ page }) => {
 
 test('inquiry form validates required fields', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 })
-  await page.goto('/ar/')
-  await page.locator('#contact').getByRole('button', { name: 'أرسل المشروع' }).click()
+  await page.goto('/ar/contact/')
+  await page.getByRole('button', { name: 'أرسل تفاصيل المشروع' }).click()
   await expect(page.getByRole('alert')).toContainText('اكتب اسمك')
 })
 

@@ -19,27 +19,39 @@ const featureSets: Record<string, string[]> = {
 
 export function GenericPage() {
   const location = useLocation()
-  const route = getRoute(location.pathname) ?? getRoute('/ar/')
-  if (!route) return null
-  const features = featureSets[location.pathname] ?? ['فهم المتطلب', 'تصميم التجربة', 'التنفيذ والاختبار', 'الإطلاق والدعم']
+  const isEnglish = location.pathname.startsWith('/en/')
+  const arabicPath = isEnglish ? location.pathname.replace('/en/', '/ar/') : location.pathname
+  const route = getRoute(arabicPath) ?? getRoute('/ar/')
+  const englishRoute = isEnglish && route ? {
+    ...route,
+    path: location.pathname,
+    title: route.title.replace(/شركة برمجة في مصر/, 'Software Company in Egypt'),
+    description: 'KOURA provides website development, application development and custom software services in Egypt.',
+    heading: route.heading,
+    intro: 'We plan, design and build clear digital systems around business requirements.',
+  } : route
+  if (!englishRoute) return null
+  const features = featureSets[arabicPath] ?? (isEnglish
+    ? ['Requirements', 'Experience design', 'Implementation', 'Launch & support']
+    : ['فهم المتطلب', 'تصميم التجربة', 'التنفيذ والاختبار', 'الإطلاق والدعم'])
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: route.title,
-    description: route.description,
+    name: englishRoute.title,
+    description: englishRoute.description,
     url: `https://koura.top${location.pathname}`,
-    inLanguage: 'ar',
+    inLanguage: isEnglish ? 'en' : 'ar',
   }
 
   return (
     <>
-      <Seo title={route.title} description={route.description} path={location.pathname} jsonLd={jsonLd} />
-      <PageHero eyebrow="KOURA · حلول البرمجيات" title={route.heading} intro={route.intro} />
+      <Seo title={englishRoute.title} description={englishRoute.description} path={location.pathname} jsonLd={jsonLd} />
+      <PageHero eyebrow="KOURA · حلول البرمجيات" title={englishRoute.heading} intro={englishRoute.intro} />
       <section className="py-16 md:py-24">
         <div className="container-koura grid gap-12 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
-            <p className="mb-3 text-sm font-bold text-koura-orange">نطاق واضح</p>
-            <h2 className="text-balance text-3xl font-extrabold leading-relaxed md:text-5xl">حل مبني على استخدامك الحقيقي، لا قالب جاهز متضخم.</h2>
+            <p className="mb-3 text-sm font-bold text-koura-orange">{isEnglish ? 'Clear scope' : 'نطاق واضح'}</p>
+            <h2 className="text-balance text-3xl font-extrabold leading-relaxed md:text-5xl">{isEnglish ? 'A system shaped around real operations, not a bloated template.' : 'حل مبني على استخدامك الحقيقي، لا قالب جاهز متضخم.'}</h2>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {features.map((feature, index) => (
                 <motion.div

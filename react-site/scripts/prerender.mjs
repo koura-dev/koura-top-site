@@ -24,6 +24,15 @@ const routes = [
   ['/ar/blog/website-cost-egypt/', 'تكلفة تصميم موقع شركة في مصر | KOURA', 'شرح عوامل تكلفة موقع الشركة من النطاق والتصميم والتكاملات والاختبار.'],
   ['/ar/privacy/', 'سياسة الخصوصية لموقع koura.top | KOURA', 'بيانات استخدام موقع KOURA عند إرسال طلبات التواصل.'],
   ['/ar/terms/', 'شروط التعاقد مع KOURA | خدمات البرمجيات في مصر', 'شروط التعاقد للخدمات البرمجية وعرض الأسعار والتسليم والملكية والدعم.'],
+  ['/ar/services/', 'خدمات KOURA | المواقع والتطبيقات والأنظمة المخصصة', 'خدمات تطوير المواقع والتطبيقات والبرمجيات والأنظمة المخصصة للشركات في مصر.'],
+  ['/ar/work/', 'أعمال KOURA | مشاريع ومنتجات برمجية', 'عرض الأعمال والمنتجات البرمجية المبنية من قبل KOURA.'],
+  ['/ar/about/', 'من نحن | KOURA', 'تعرف على KOURA، شركة البرمجيات المصرية التي يقودها محمد قوره.'],
+  ['/ar/contact/', 'تواصل مع KOURA | ابدأ مشروعك', 'ناقش مشروع موقع أو تطبيق أو نظام مخصص مع KOURA.'],
+  ['/en/', 'KOURA | Software Solutions in Egypt', 'KOURA designs and develops websites, applications and custom software in Egypt.'],
+  ['/en/services/', 'Services | KOURA', 'Website development, application development, custom software and business systems.'],
+  ['/en/work/', 'Work | KOURA', 'Selected projects and digital products built by KOURA.'],
+  ['/en/about/', 'About KOURA | Software Development Company', 'About KOURA, an Egyptian software development company led by Mohammed Koura.'],
+  ['/en/contact/', 'Contact KOURA | Start a Project', 'Discuss a website, application or custom software project with KOURA.'],
 ]
 
 for (const [route, title, description] of routes) {
