@@ -98,7 +98,7 @@ export function HomePage() {
               <div className="mark-stage__orbit mark-stage__orbit--one" />
               <div className="mark-stage__orbit mark-stage__orbit--two" />
               <div className="mark-stage__core">
-                <img src="/assets/img/mark.png" alt="" />
+                <img src="/assets/img/logo-wide-900.png" alt="KOURA — حلول البرمجيات" />
               </div>
               <div className="mark-stage__panel mark-stage__panel--one">01</div>
               <div className="mark-stage__panel mark-stage__panel--two">KOURA</div>
