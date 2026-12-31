@@ -541,3 +541,134 @@ export function SettingsTab() {
     </form>
   )
 }
+
+type Upload = { id: number; filename: string; mime: string; size: number; created_at: string; url: string }
+
+async function compressImage(file: File): Promise<{ data: string; mime: string; filename: string }> {
+  const toBase64 = (bytes: Uint8Array) => {
+    let binary = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    }
+    return btoa(binary)
+  }
+
+  if (file.type === 'image/gif') {
+    return { data: toBase64(new Uint8Array(await file.arrayBuffer())), mime: 'image/gif', filename: file.name }
+  }
+
+  const bitmap = await createImageBitmap(file)
+  const max = 1600
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('canvas unavailable')
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+  if (!blob) throw new Error('compression failed')
+  return {
+    data: toBase64(new Uint8Array(await blob.arrayBuffer())),
+    mime: 'image/jpeg',
+    filename: `${file.name.replace(/\.[^.]+$/, '')}.jpg`,
+  }
+}
+
+export function MediaTab() {
+  const [uploads, setUploads] = useState<Upload[]>([])
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [copied, setCopied] = useState('')
+
+  const load = async () => {
+    const data = await api<{ uploads: Upload[] }>('/api/admin/uploads')
+    setUploads(data.uploads)
+  }
+
+  useEffect(() => {
+    load().catch(() => setMessage('تعذر تحميل مكتبة الصور.'))
+  }, [])
+
+  const onFiles = async (files: FileList | null) => {
+    if (!files || !files.length) return
+    setBusy(true)
+    setMessage('')
+    let done = 0
+    for (const file of Array.from(files)) {
+      try {
+        const compressed = await compressImage(file)
+        await api('/api/admin/uploads', {
+          method: 'POST',
+          body: JSON.stringify(compressed),
+        })
+        done += 1
+      } catch (error) {
+        setMessage(`تعذر رفع ${file.name}: ${(error as Error).message}`)
+      }
+    }
+    setBusy(false)
+    if (done) setMessage(`تم رفع ${done} صورة.`)
+    await load().catch(() => undefined)
+  }
+
+  const copy = async (url: string) => {
+    const absolute = `${window.location.origin}${url}`
+    try {
+      await navigator.clipboard.writeText(absolute)
+      setCopied(absolute)
+    } catch {
+      setCopied(absolute)
+    }
+  }
+
+  const remove = async (id: number) => {
+    await api(`/api/admin/uploads/${id}`, { method: 'DELETE' })
+    await load().catch(() => undefined)
+  }
+
+  return (
+    <div className="grid gap-6">
+      <div className="glass-panel rounded-2xl p-6">
+        <h2 className="text-lg font-bold text-white">مكتبة الصور</h2>
+        <p className="mt-2 text-sm leading-7 text-stone-300">
+          ارفع صورة من جهازك، وتتحول لرابط ثابت ينفع تحطه في مقال أو صفحة. الصور تُصغَّر تلقائيًا لأقصى عرض 1600 بكسل قبل الرفع.
+        </p>
+        <label className="koura-primary mt-5 inline-flex cursor-pointer items-center gap-2">
+          {busy ? 'بيتم الرفع…' : 'اختر صورًا من الجهاز'}
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            disabled={busy}
+            onChange={(event) => onFiles(event.target.files)}
+          />
+        </label>
+        {message && <p className="mt-4 text-sm font-bold text-orange-300">{message}</p>}
+        {copied && <p className="mt-2 break-all text-xs text-stone-400">تم النسخ: {copied}</p>}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {uploads.map((item) => (
+          <div key={item.id} className="glass-panel overflow-hidden rounded-2xl">
+            <img src={item.url} alt={item.filename} className="h-40 w-full object-cover" loading="lazy" />
+            <div className="grid gap-2 p-4">
+              <p className="truncate text-sm font-bold text-white">{item.filename}</p>
+              <p className="text-xs text-stone-400">{Math.round(item.size / 1024)} كيلوبايت</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => copy(item.url)} className="koura-secondary flex-1 text-xs">
+                  نسخ الرابط
+                </button>
+                <button type="button" onClick={() => remove(item.id)} className="rounded-full border border-rose-400/40 px-3 text-xs text-rose-300">
+                  حذف
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {!uploads.length && !busy && <p className="text-sm text-stone-400">لا توجد صور بعد.</p>}
+    </div>
+  )
+}

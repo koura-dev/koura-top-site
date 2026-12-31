@@ -187,6 +187,22 @@ async function ensureExtraSchema(db) {
   } catch {
     // Ignore if already exists or insufficient permissions.
   }
+  try {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS media (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          filename TEXT NOT NULL DEFAULT '',
+          mime TEXT NOT NULL DEFAULT '',
+          size INTEGER NOT NULL DEFAULT 0,
+          data BLOB NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists.
+  }
   const cols = [
     "ALTER TABLE blog_posts ADD COLUMN content_ar TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE blog_posts ADD COLUMN content_en TEXT NOT NULL DEFAULT ''",
@@ -372,9 +388,76 @@ async function handleApi(request, env, url) {
   }
 
   // Protected admin routes.
+  // Public media: uploaded images, served from D1 with a long cache.
+  if (path.startsWith('/media/') && method === 'GET') {
+    const id = Number(path.slice('/media/'.length).split('.')[0]);
+    if (!Number.isFinite(id) || id <= 0) return new Response('Not found', { status: 404 });
+    try {
+      const row = await db.prepare('SELECT mime, data FROM media WHERE id = ?').bind(id).first();
+      if (!row || !row.data) return new Response('Not found', { status: 404 });
+      return new Response(row.data, {
+        headers: {
+          'content-type': row.mime || 'application/octet-stream',
+          'cache-control': 'public, max-age=31536000, immutable',
+          'x-robots-tag': 'noindex',
+        },
+      });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  }
+
   if (path.startsWith('/api/admin/')) {
     const user = await getSessionUser(request, db);
     if (!user) return json({ error: 'يلزم تسجيل الدخول.' }, 401);
+
+    // Media library: list.
+    if (path === '/api/admin/uploads' && method === 'GET') {
+      const res = await db
+        .prepare('SELECT id, filename, mime, size, created_at FROM media ORDER BY id DESC LIMIT 100')
+        .all();
+      const uploads = (res.results || []).map((row) => ({ ...row, url: `/media/${row.id}` }));
+      return json({ uploads });
+    }
+
+    // Media library: upload. JSON + base64 keeps this worker free of multipart parsing;
+    // the admin compresses in the browser before it gets here.
+    if (path === '/api/admin/uploads' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const mime = cleanStr(body.mime, 80).toLowerCase();
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)) {
+        return json({ error: 'الصور فقط: JPG أو PNG أو WebP أو GIF.' }, 400);
+      }
+      const base64 = String(body.data || '');
+      if (!base64) return json({ error: 'لم يتم إرسال صورة.' }, 400);
+      let bytes;
+      try {
+        bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      } catch {
+        return json({ error: 'الصورة غير صالحة.' }, 400);
+      }
+      if (bytes.byteLength > 900 * 1024) {
+        return json({ error: 'الصورة أكبر من 900 كيلوبايت بعد الضغط.' }, 413);
+      }
+      const filename = cleanStr(body.filename, 160) || 'image';
+      const res = await db
+        .prepare('INSERT INTO media (filename, mime, size, data) VALUES (?, ?, ?, ?)')
+        .bind(filename, mime, bytes.byteLength, bytes)
+        .run();
+      const id = res.meta?.last_row_id ?? null;
+      await logAudit(db, user.id, 'upload', 'media', String(id));
+      return json({ ok: true, id, url: `/media/${id}` }, 201);
+    }
+
+    // Media library: delete.
+    if (path.startsWith('/api/admin/uploads/') && method === 'DELETE') {
+      const id = Number(path.split('/').pop());
+      if (!Number.isFinite(id)) return json({ error: 'معرّف غير صالح.' }, 400);
+      await db.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
+      await logAudit(db, user.id, 'delete', 'media', String(id));
+      return json({ ok: true });
+    }
 
     // Overview KPIs + recent logs.
     if (path === '/api/admin/overview' && method === 'GET') {
