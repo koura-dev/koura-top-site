@@ -33,6 +33,32 @@ export function PublicLayout() {
         { label: 'تواصل', to: `${prefix}/contact/` },
       ]
 
+  // Pages he marks "show in the menu" in the admin join the main navigation.
+  const [navPages, setNavPages] = useState<Array<{ slug: string; title_ar: string }>>([])
+
+  useEffect(() => {
+    if (isEnglish) {
+      setNavPages([])
+      return
+    }
+    fetch('/api/public/pages')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { pages?: Array<{ slug: string; title_ar: string; show_in_nav: number }> } | null) => {
+        if (!data?.pages) return
+        setNavPages(
+          data.pages
+            .filter((page) => page.show_in_nav)
+            .slice(0, 3)
+            .map((page) => ({ slug: page.slug, title_ar: page.title_ar })),
+        )
+      })
+      .catch(() => undefined)
+  }, [isEnglish])
+
+  const navLinks = navPages.length
+    ? [...navItems, ...navPages.map((page) => ({ label: page.title_ar, to: `${prefix}/${page.slug}/` }))]
+    : navItems
+
   useEffect(() => {
     setMounted(true)
   }, [])
@@ -114,7 +140,7 @@ export function PublicLayout() {
             className="koura-nav ms-auto hidden items-center gap-7 lg:flex"
             aria-label={isEnglish ? 'Main navigation' : 'القائمة الرئيسية'}
           >
-            {navItems.map((item) => {
+            {navLinks.map((item) => {
               const isActive = item.to === `${prefix}/`
                 ? location.pathname === item.to
                 : location.pathname.startsWith(item.to)
@@ -169,7 +195,7 @@ export function PublicLayout() {
             transition={{ duration: 0.24 }}
             className="fixed inset-x-0 bottom-0 top-[76px] z-40 flex flex-col gap-1 bg-[#09090d]/95 px-5 py-6 text-slate-50 backdrop-blur-2xl lg:hidden"
           >
-            {navItems.map((item, idx) => (
+            {navLinks.map((item, idx) => (
               <motion.div
                 key={item.to}
                 initial={{ opacity: 0, x: isEnglish ? -14 : 14 }}

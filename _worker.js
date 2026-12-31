@@ -219,6 +219,26 @@ async function ensureExtraSchema(db) {
   try {
     await db
       .prepare(
+        `CREATE TABLE IF NOT EXISTS pages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          slug TEXT NOT NULL UNIQUE,
+          title_ar TEXT NOT NULL DEFAULT '',
+          description_ar TEXT NOT NULL DEFAULT '',
+          content_ar TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'draft',
+          show_in_nav INTEGER NOT NULL DEFAULT 0,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists.
+  }
+  try {
+    await db
+      .prepare(
         `CREATE TABLE IF NOT EXISTS ads (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           title TEXT NOT NULL DEFAULT '',
@@ -270,6 +290,30 @@ async function handleApi(request, env, url, ctx) {
   await ensureExtraSchema(db);
 
   // ===== Public read-only endpoints for published content =====
+  // Site pages written in the admin.
+  if (path === '/api/public/pages' && method === 'GET') {
+    const res = await db
+      .prepare(
+        `SELECT slug, title_ar, description_ar, show_in_nav, sort_order
+         FROM pages WHERE status = 'published' ORDER BY sort_order ASC, id ASC`
+      )
+      .all();
+    return json({ pages: res.results || [] }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
+  const pubPageMatch = path.match(/^\/api\/public\/pages\/([a-z0-9-]+)$/i);
+  if (pubPageMatch && method === 'GET') {
+    const page = await db
+      .prepare(
+        `SELECT slug, title_ar, description_ar, content_ar FROM pages
+         WHERE slug = ? AND status = 'published'`
+      )
+      .bind(pubPageMatch[1].toLowerCase())
+      .first();
+    if (!page) return json({ error: 'not found' }, 404);
+    return json({ page }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
   // Ads: only the active ones, newest first, for the article slot.
   if (path === '/api/public/ads' && method === 'GET') {
     const res = await db
@@ -478,6 +522,86 @@ async function handleApi(request, env, url, ctx) {
       await db.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
       await logAudit(db, user.id, 'delete', 'media', String(id));
       return json({ ok: true });
+    }
+
+    // Site pages: list, create, update, delete.
+    if (path === '/api/admin/pages' && method === 'GET') {
+      const res = await db.prepare('SELECT * FROM pages ORDER BY sort_order ASC, id ASC').all();
+      return json({ pages: res.results || [] });
+    }
+
+    if (path === '/api/admin/pages' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const titleAr = cleanStr(body.title_ar, 180);
+      const slug = slugify(body.slug || body.title_ar);
+      if (!titleAr) return json({ error: 'عنوان الصفحة مطلوب.' }, 400);
+      if (!slug) return json({ error: 'رابط الصفحة (slug) بالإنجليزية مطلوب.' }, 400);
+      const status = ALLOWED_PUBLISH_STATUSES.has(body.status) ? body.status : 'draft';
+      const reserved = new Set(['', 'services', 'work', 'about', 'contact', 'blog', 'privacy', 'terms', 'founder', 'admin']);
+      if (reserved.has(slug)) return json({ error: 'هذا الرابط محجوز لصفحة موجودة.' }, 409);
+      try {
+        const res = await db
+          .prepare(
+            `INSERT INTO pages (slug, title_ar, description_ar, content_ar, status, show_in_nav, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            slug,
+            titleAr,
+            cleanStr(body.description_ar, 400),
+            cleanStr(body.content_ar, 20000),
+            status,
+            body.show_in_nav ? 1 : 0,
+            Number(body.sort_order) || 0
+          )
+          .run();
+        const page = await db.prepare('SELECT * FROM pages WHERE id = ?').bind(res.meta?.last_row_id).first();
+        await logAudit(db, user.id, 'create', 'page', slug);
+        if (status === 'published') triggerRebuild(env, ctx, `page:${slug}`);
+        return json({ ok: true, page }, 201);
+      } catch {
+        return json({ error: 'هذا الرابط مستخدم بالفعل.' }, 409);
+      }
+    }
+
+    const pageMatch = path.match(/^\/api\/admin\/pages\/(\d+)$/);
+    if (pageMatch) {
+      const id = Number(pageMatch[1]);
+      if (method === 'PATCH') {
+        const body = await readJsonBody(request);
+        if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+        const current = await db.prepare('SELECT * FROM pages WHERE id = ?').bind(id).first();
+        if (!current) return json({ error: 'الصفحة غير موجودة.' }, 404);
+        const nextStatus = ALLOWED_PUBLISH_STATUSES.has(body.status) ? body.status : current.status;
+        await db
+          .prepare(
+            `UPDATE pages SET slug = ?, title_ar = ?, description_ar = ?, content_ar = ?,
+               status = ?, show_in_nav = ?, sort_order = ?, updated_at = datetime('now')
+             WHERE id = ?`
+          )
+          .bind(
+            slugify(body.slug ?? current.slug) || current.slug,
+            cleanStr(body.title_ar ?? current.title_ar, 180),
+            cleanStr(body.description_ar ?? current.description_ar, 400),
+            cleanStr(body.content_ar ?? current.content_ar, 20000) || current.content_ar || '',
+            nextStatus,
+            (body.show_in_nav === undefined ? current.show_in_nav : body.show_in_nav) ? 1 : 0,
+            body.sort_order === undefined ? current.sort_order : Number(body.sort_order) || 0,
+            id
+          )
+          .run();
+        const page = await db.prepare('SELECT * FROM pages WHERE id = ?').bind(id).first();
+        await logAudit(db, user.id, 'update', 'page', page.slug);
+        triggerRebuild(env, ctx, `page:${page.slug}`);
+        return json({ ok: true, page });
+      }
+      if (method === 'DELETE') {
+        await db.prepare('DELETE FROM pages WHERE id = ?').bind(id).run();
+        await logAudit(db, user.id, 'delete', 'page', String(id));
+        triggerRebuild(env, ctx, `page-deleted:${id}`);
+        return json({ ok: true });
+      }
     }
 
     // Ads: list, create, update, delete.

@@ -102,7 +102,7 @@ const articleCopy: Record<string, { title: string; sections: [string, string][] 
   },
 }
 
-function parseContentBlocks(raw: string): Array<{ kind: 'h2' | 'p'; text: string }> {
+export function parseContentBlocks(raw: string): Array<{ kind: 'h2' | 'p'; text: string }> {
   return raw
     .split(/\n{2,}/)
     .map((block) => block.trim())
@@ -151,7 +151,7 @@ function isInternalLink(href: string) {
   }
 }
 
-function renderLinkedText(text: string): ReactNode[] {
+export function renderLinkedText(text: string): ReactNode[] {
   const nodes: ReactNode[] = []
   let cursor = 0
   LINK_PATTERN.lastIndex = 0

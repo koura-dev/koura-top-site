@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { useLocation } from 'react-router-dom'
 import { PageHero } from '../components/PageHero'
@@ -5,6 +6,7 @@ import { Seo } from '../components/Seo'
 import { Tilt3DCard } from '../components/Tilt3DCard'
 import { getRoute } from '../data/routes'
 import { InquiryForm } from '../features/inquiry/InquiryForm'
+import { SitePageView, type SitePage } from './SitePageView'
 
 const featureSets: Record<string, string[]> = {
   '/ar/web-development/': ['مواقع شركة واضحة', 'متاجر إلكترونية', 'محتوى قابل للتعديل', 'تحسين الهاتف والسرعة'],
@@ -20,6 +22,29 @@ const featureSets: Record<string, string[]> = {
 export function GenericPage() {
   const location = useLocation()
   const isEnglish = location.pathname.startsWith('/en/')
+  const [sitePage, setSitePage] = useState<SitePage | null>(null)
+
+  // A page he created in the admin wins over the built-in generic copy.
+  useEffect(() => {
+    if (isEnglish) {
+      setSitePage(null)
+      return
+    }
+    const slug = location.pathname.replace(/^\/ar\//, '').replace(/\/$/, '')
+    if (!slug) return
+    let active = true
+    fetch(`/api/public/pages/${encodeURIComponent(slug)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { page?: SitePage } | null) => {
+        if (active && data?.page) setSitePage(data.page)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [location.pathname, isEnglish])
+
+  if (sitePage) return <SitePageView page={sitePage} />
   const arabicPath = isEnglish ? location.pathname.replace('/en/', '/ar/') : location.pathname
   const route = getRoute(arabicPath) ?? getRoute('/ar/')
   const englishRoute = isEnglish && route ? {

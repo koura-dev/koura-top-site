@@ -89,6 +89,22 @@ if (!dbPosts.length) {
   }
 }
 
+// Site pages written in the admin, so they get real HTML and a sitemap entry.
+try {
+  const res = await fetch(`${process.env.KOURA_API || SITE_URL}/api/public/pages`, {
+    headers: { accept: 'application/json' },
+  })
+  if (res.ok) {
+    const data = await res.json()
+    for (const page of data.pages || []) {
+      if (!page || !page.slug || !page.title_ar) continue
+      routes.push([`/ar/${page.slug}/`, `${page.title_ar} | KOURA`, (page.description_ar || page.title_ar).slice(0, 200)])
+    }
+  }
+} catch (error) {
+  console.warn('Could not load site pages; they will still render from the API.', error.message)
+}
+
 const postByRoute = new Map(dbPosts.map((post) => [`/ar/blog/${post.slug}/`, post]))
 
 for (const [route, title, description] of routes) {

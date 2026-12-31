@@ -818,3 +818,181 @@ export function AdsTab() {
     </div>
   )
 }
+
+type SitePage = {
+  id: number
+  slug: string
+  title_ar: string
+  description_ar: string
+  content_ar: string
+  status: 'draft' | 'published'
+  show_in_nav: number
+  sort_order: number
+  updated_at?: string
+}
+
+export function PagesTab() {
+  const [pages, setPages] = useState<SitePage[]>([])
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [title, setTitle] = useState('')
+  const [slug, setSlug] = useState('')
+  const [description, setDescription] = useState('')
+  const [content, setContent] = useState('')
+  const [status, setStatus] = useState<'draft' | 'published'>('draft')
+  const [showInNav, setShowInNav] = useState(false)
+  const [sortOrder, setSortOrder] = useState('0')
+  const [message, setMessage] = useState('')
+
+  const load = async () => {
+    const data = await api<{ pages: SitePage[] }>('/api/admin/pages')
+    setPages(data.pages)
+  }
+
+  useEffect(() => {
+    load().catch(() => setMessage('تعذر تحميل الصفحات.'))
+  }, [])
+
+  const reset = () => {
+    setEditingId(null)
+    setTitle('')
+    setSlug('')
+    setDescription('')
+    setContent('')
+    setStatus('draft')
+    setShowInNav(false)
+    setSortOrder('0')
+  }
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api(editingId ? `/api/admin/pages/${editingId}` : '/api/admin/pages', {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify({
+          title_ar: title,
+          slug,
+          description_ar: description,
+          content_ar: content,
+          status,
+          show_in_nav: showInNav,
+          sort_order: Number(sortOrder) || 0,
+        }),
+      })
+      reset()
+      await load()
+      setMessage('تم حفظ الصفحة.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر حفظ الصفحة.')
+    }
+  }
+
+  const edit = (page: SitePage) => {
+    setEditingId(page.id)
+    setTitle(page.title_ar)
+    setSlug(page.slug)
+    setDescription(page.description_ar || '')
+    setContent(page.content_ar || '')
+    setStatus(page.status)
+    setShowInNav(Boolean(page.show_in_nav))
+    setSortOrder(String(page.sort_order ?? 0))
+  }
+
+  const toggle = async (page: SitePage) => {
+    const next = page.status === 'published' ? 'draft' : 'published'
+    await api(`/api/admin/pages/${page.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) })
+    await load().catch(() => undefined)
+  }
+
+  const remove = async (id: number) => {
+    await api(`/api/admin/pages/${id}`, { method: 'DELETE' })
+    await load().catch(() => undefined)
+  }
+
+  return (
+    <div className="grid gap-6">
+      <form onSubmit={save} className="glass-panel grid gap-4 rounded-2xl p-6">
+        <div>
+          <h2 className="text-lg font-bold text-white">الصفحات</h2>
+          <p className="mt-2 text-sm leading-7 text-stone-300">
+            أضف صفحة جديدة للموقع، زي صفحة أسعار أو صفحة خدمة. لو فعلت "تظهر في القائمة"، هيظهر لينكها في قائمة الموقع الرئيسية.
+          </p>
+        </div>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>عنوان الصفحة</span>
+          <input value={title} onChange={(event) => setTitle(event.target.value)} className={inputCls} placeholder="مثال: الأسعار" required />
+        </label>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>رابط الصفحة (بالإنجليزية)</span>
+          <input value={slug} onChange={(event) => setSlug(event.target.value)} dir="ltr" className={inputCls} placeholder="pricing" />
+        </label>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>وصف قصير (يظهر تحت العنوان وفي نتائج البحث)</span>
+          <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className={textareaCls} placeholder="سطر واحد يشرح الصفحة" />
+        </label>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>محتوى الصفحة</span>
+          <textarea value={content} onChange={(event) => setContent(event.target.value)} rows={10} className={textareaCls} placeholder="اكتب المحتوى هنا. سطر فارغ بين الفقرات، و## قبل العنوان الفرعي" />
+        </label>
+
+        <div className="flex flex-wrap items-center gap-6 text-sm text-stone-200">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={showInNav} onChange={(event) => setShowInNav(event.target.checked)} />
+            <span>تظهر في القائمة الرئيسية</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <span>الترتيب</span>
+            <input value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className={`${inputCls} w-24`} dir="ltr" />
+          </label>
+        </div>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>الحالة</span>
+          <select value={status} onChange={(event) => setStatus(event.target.value as 'draft' | 'published')} className={inputCls}>
+            <option value="draft">مسودة</option>
+            <option value="published">منشورة</option>
+          </select>
+        </label>
+
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" className="koura-primary">{editingId ? 'حفظ التعديل' : 'إضافة الصفحة'}</button>
+          {editingId && (
+            <button type="button" onClick={reset} className="koura-secondary">
+              إلغاء
+            </button>
+          )}
+        </div>
+        {message && <p className="text-sm font-bold text-orange-300">{message}</p>}
+      </form>
+
+      <div className="grid gap-4">
+        {pages.map((page) => (
+          <div key={page.id} className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <div>
+              <p className="text-sm font-bold text-white">{page.title_ar}</p>
+              <p className="text-xs text-stone-400" dir="ltr">/ar/{page.slug}/</p>
+              <p className="mt-1 text-xs text-stone-500">
+                {page.status === 'published' ? 'منشورة' : 'مسودة'}
+                {page.show_in_nav ? ' · في القائمة' : ''}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => edit(page)} className="koura-secondary text-xs">تعديل</button>
+              <button type="button" onClick={() => toggle(page)} className="koura-secondary text-xs">
+                {page.status === 'published' ? 'إلغاء النشر' : 'نشر'}
+              </button>
+              <button type="button" onClick={() => remove(page.id)} className="rounded-full border border-rose-400/40 px-3 text-xs text-rose-300">
+                حذف
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {!pages.length && <p className="text-sm text-stone-400">لا توجد صفحات مضافة بعد.</p>}
+    </div>
+  )
+}
