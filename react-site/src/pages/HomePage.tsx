@@ -35,12 +35,34 @@ export function HomePage() {
           inLanguage: 'ar',
         }}
       />
-      <section className="relative overflow-hidden bg-koura-ink text-white">
-        <div className="absolute inset-y-0 left-0 w-[44%] opacity-20" style={{ backgroundImage: 'radial-gradient(circle at center, #f87115 0, transparent 55%)' }} />
-        <div className="container-koura relative grid min-h-[680px] items-center gap-10 py-16 lg:grid-cols-[1.15fr_0.85fr]">
-          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65 }}>
-            <p className="mb-6 text-sm font-bold text-koura-orange">KOURA · حلول البرمجيات</p>
-            <h1 className="text-balance text-[clamp(3.2rem,8vw,7.5rem)] font-extrabold leading-[1.02]">شركة برمجة في مصر للمواقع والتطبيقات</h1>
+      <section className="scene relative min-h-[720px] bg-koura-ink text-white" data-scene="hero">
+        <div className="scene-layer depth-0 cinematic-grid absolute inset-0" data-depth="0" aria-hidden="true" />
+        <div className="scene-layer depth-1 absolute -left-28 top-20" data-depth="1" aria-hidden="true">
+          <div className="hero-glow" />
+        </div>
+        <div className="scene-layer depth-2 absolute right-[5%] top-[18%] hidden lg:block" data-depth="2" aria-hidden="true">
+          <div className="orbit-ring" />
+        </div>
+        <div className="scene-layer depth-5" data-depth="5" aria-hidden="true">
+          <i className="particle left-[9%] top-[22%]" />
+          <i className="particle left-[22%] top-[68%]" style={{ animationDelay: '-2s' }} />
+          <i className="particle right-[10%] top-[34%]" style={{ animationDelay: '-4s' }} />
+          <i className="particle right-[28%] top-[76%]" style={{ animationDelay: '-6s' }} />
+        </div>
+        <div className="container-koura relative z-10 grid min-h-[720px] items-center gap-10 py-16 lg:grid-cols-[1.15fr_0.85fr]">
+          <motion.div data-depth="4" className="depth-4" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65 }}>
+            <p className="future-kicker mb-6">نظام برمجي · إصدار 2027</p>
+            <h1 className="text-balance text-[clamp(3.2rem,8vw,7.5rem)] font-extrabold leading-[1.02]">
+              شركة برمجة في مصر
+              <motion.span
+                className="mt-2 block text-koura-orange"
+                initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }}
+                animate={{ opacity: 1, clipPath: 'inset(0 0 0 0)' }}
+                transition={{ delay: 0.45, duration: 0.75, ease: [0.2, 0.7, 0.2, 1] }}
+              >
+                للمواقع والتطبيقات
+              </motion.span>
+            </h1>
             <p className="mt-7 max-w-2xl text-lg leading-9 text-white/68 md:text-xl">نطوّر مواقع الشركات والمتاجر الإلكترونية وتطبيقات الجوال والمنصات التعليمية والأنظمة المخصصة من الفكرة إلى الإطلاق.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a href="/ar/#contact" className="flex h-12 items-center justify-center gap-3 bg-koura-orange px-6 font-extrabold text-koura-ink">
@@ -55,10 +77,11 @@ export function HomePage() {
               ))}
             </ul>
           </motion.div>
-          <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }} className="hidden lg:grid">
-            <div className="relative grid aspect-[1.25] place-items-center border border-white/10 bg-white/[0.03]">
-              <img src="/assets/img/mark.png" alt="" className="w-[80%]" />
-              <div className="absolute inset-5 border border-koura-orange/20" />
+          <motion.div data-depth="3" className="scene-layer depth-3 relative hidden lg:grid" initial={{ opacity: 0, scale: 0.78, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 1, ease: [0.2, 0.7, 0.2, 1] }}>
+            <div className="relative grid aspect-[1.25] place-items-center">
+              <div className="absolute inset-8 border border-white/10" />
+              <img src="/assets/img/mark.png" alt="" className="hero-mark w-[88%]" />
+              <div className="absolute inset-x-12 bottom-8 h-px bg-gradient-to-r from-transparent via-koura-orange/70 to-transparent" />
             </div>
           </motion.div>
         </div>
@@ -69,6 +92,59 @@ export function HomePage() {
           {['سعر ثابت في عرض مكتوب', 'الكود ملكك', 'دعم بعد التسليم'].map((item) => (
             <div key={item} className="py-7 text-center font-extrabold">{item}</div>
           ))}
+        </div>
+      </section>
+
+      <section className="overflow-hidden bg-[#080c16] py-16 text-white md:py-20">
+        <div className="container-koura">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <p className="future-kicker">واجهات الجيل القادم</p>
+              <h2 className="mt-5 max-w-3xl text-balance text-3xl font-extrabold leading-[1.2] md:text-5xl">نصمّم أنظمة رقمية واضحة، ذكية، وسريعة الاستجابة.</h2>
+            </div>
+            <span className="glass-chip px-4 py-2 text-xs text-white/60">معيار تجربة 2027</span>
+          </div>
+          <div className="bento-grid">
+            <motion.article
+              data-depth="4"
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="bento-card bento-card--wide p-7"
+            >
+              <div className="absolute -left-16 -top-20 size-64 rounded-full bg-koura-orange/10 blur-3xl" />
+              <p className="text-xs font-bold text-koura-orange">01 / تجربة موحدة</p>
+              <h3 className="mt-5 max-w-xl text-3xl font-extrabold leading-tight">واجهة عربية مصممة لكل حجم شاشة.</h3>
+              <div className="mt-9 grid grid-cols-3 gap-3">
+                {[360, 768, 1920].map((size) => (
+                  <div key={size} className="border border-white/10 p-3 text-center">
+                    <span className="block text-xl font-black text-koura-orange">{size}</span>
+                    <span className="mt-1 block text-[10px] text-white/45">PX</span>
+                  </div>
+                ))}
+              </div>
+              <div className="data-line mt-8" />
+            </motion.article>
+            <motion.article
+              data-depth="4"
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.08 }}
+              className="bento-card bento-card--narrow p-7"
+            >
+              <p className="text-xs font-bold text-koura-orange">02 / أداء متحكم</p>
+              <h3 className="mt-5 text-2xl font-extrabold">حركة لها معنى، مش مجرد حركة.</h3>
+              <div className="mt-8 space-y-3">
+                {['إدخال ذكي', 'تعرض بصري واضح', 'Reduced Motion'].map((item, index) => (
+                  <div key={item} className="flex items-center justify-between border-b border-white/8 pb-3 text-sm text-white/65">
+                    <span>{item}</span>
+                    <span className="font-black text-koura-orange">0{index + 1}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.article>
+          </div>
         </div>
       </section>
 
@@ -92,7 +168,7 @@ export function HomePage() {
           <h2 className="mt-5 max-w-4xl text-balance text-4xl font-extrabold md:text-6xl">مواقع وتطبيقات وأنظمة مخصصة.</h2>
           <div className="mt-10 divide-y divide-[#dfe3e9] border-y border-[#dfe3e9]">
             {services.map((service) => (
-              <motion.div key={service.number} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="grid gap-4 py-6 md:grid-cols-[70px_1fr_1.25fr_auto] md:items-center">
+              <motion.div key={service.number} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="service-row grid gap-4 py-6 md:grid-cols-[70px_1fr_1.25fr_auto] md:items-center">
                 <span className="font-bold text-koura-orange">{service.number}</span>
                 <Link to={service.to} className="text-xl font-extrabold hover:text-koura-orange">{service.title}</Link>
                 <p className="text-sm leading-7 text-[#5b6472]">{service.text}</p>
@@ -109,7 +185,7 @@ export function HomePage() {
           <h2 className="mt-5 text-balance text-4xl font-extrabold md:text-6xl">أعمال حقيقية بتصنيف واضح.</h2>
           <div className="mt-10 grid gap-6 lg:grid-cols-3">
             {projects.map((project) => (
-              <motion.article key={project.name} whileHover={{ y: -6 }} className="border border-white/10 bg-white/[0.03]">
+              <motion.article key={project.name} whileHover={{ y: -6 }} className="project-card border border-white/10 bg-white/[0.03]">
                 <div className="grid h-72 place-items-center bg-[#0c1322] p-8">
                   <img src={project.image} alt={project.name} className="max-h-52 w-auto object-contain" />
                 </div>

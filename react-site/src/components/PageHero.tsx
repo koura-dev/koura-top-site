@@ -10,8 +10,17 @@ type PageHeroProps = {
 
 export function PageHero({ eyebrow, title, intro, dark = true }: PageHeroProps) {
   return (
-    <section className={dark ? 'bg-koura-ink text-white' : 'bg-[#f6f7f9] text-koura-ink'}>
-      <div className="container-koura py-16 md:py-24">
+    <section className={`scene ${dark ? 'bg-koura-ink text-white' : 'bg-[#f6f7f9] text-koura-ink'}`} data-scene="page-hero">
+      <div className="scene-layer depth-0 cinematic-grid absolute inset-0" data-depth="0" aria-hidden="true" />
+      {dark && (
+        <div className="scene-layer depth-1 absolute -left-24 top-0" data-depth="1" aria-hidden="true">
+          <div className="hero-glow" />
+        </div>
+      )}
+      <div className="scene-layer depth-2 absolute right-[8%] top-[18%] hidden lg:block" data-depth="2" aria-hidden="true">
+        <div className="orbit-ring scale-75" />
+      </div>
+      <div className="container-koura relative z-10 py-16 md:py-24">
         <motion.p
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
