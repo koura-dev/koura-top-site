@@ -92,7 +92,7 @@ export function HomePage() {
               ))}
             </ul>
           </motion.div>
-          <motion.div data-depth="3" className="scene-layer depth-3 relative hidden lg:grid" initial={{ opacity: 0, scale: 0.78, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 1, ease: [0.2, 0.7, 0.2, 1] }}>
+          <motion.div data-depth="3" className="mark-visual scene-layer depth-3 hidden lg:grid" initial={{ opacity: 0, scale: 0.78, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 1, ease: [0.2, 0.7, 0.2, 1] }}>
             <div className="mark-stage" aria-hidden="true">
               <div className="mark-stage__grid" />
               <div className="mark-stage__orbit mark-stage__orbit--one" />

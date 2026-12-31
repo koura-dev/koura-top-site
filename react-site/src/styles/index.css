@@ -229,13 +229,23 @@ img {
 
 .mark-stage {
   position: relative;
-  width: min(520px, 38vw);
+  width: min(440px, 34vw);
   height: 520px;
   transform-style: preserve-3d;
   transform:
     rotateX(calc(var(--my) * -7deg))
     rotateY(calc(var(--mx) * 9deg));
   transition: transform 0.12s linear;
+}
+
+.mark-visual {
+  position: relative !important;
+  inset: auto !important;
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  min-height: 520px;
+  place-items: center;
 }
 
 .mark-stage__grid {
