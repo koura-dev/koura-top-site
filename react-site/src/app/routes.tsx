@@ -7,6 +7,7 @@ import { LegalPage } from '../pages/LegalAndFounderPages'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { AdminApp } from '../features/admin/AdminApp'
 import { CorporatePage } from '../pages/CorporatePages'
+import { FounderPage } from '../pages/FounderPage'
 
 export function AppRoutes() {
   return (
@@ -22,6 +23,7 @@ export function AppRoutes() {
         <Route path="/ar/services/" element={<CorporatePage kind="services" />} />
         <Route path="/ar/work/" element={<CorporatePage kind="work" />} />
         <Route path="/ar/about/" element={<CorporatePage kind="about" />} />
+        <Route path="/ar/founder/" element={<FounderPage />} />
         <Route path="/ar/contact/" element={<CorporatePage kind="contact" />} />
         <Route path="/en/" element={<HomePage />} />
         <Route path="/en/blog/" element={<BlogIndexPage />} />
