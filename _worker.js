@@ -698,8 +698,10 @@ async function handleApi(request, env, url, ctx) {
             cleanStr(body.title_en ?? current.title_en, 180),
             cleanStr(body.excerpt_ar ?? current.excerpt_ar, 500),
             cleanStr(body.excerpt_en ?? current.excerpt_en, 500),
-            cleanStr(body.content_ar ?? current.content_ar, 20000),
-            cleanStr(body.content_en ?? current.content_en, 20000),
+            // Never let a blank body wipe an article that already has text: an empty
+            // field in a form is far more often a loading bug than an intent to erase.
+            cleanStr(body.content_ar ?? current.content_ar, 20000) || current.content_ar || '',
+            cleanStr(body.content_en ?? current.content_en, 20000) || current.content_en || '',
             body.cover_url !== undefined ? cleanUrl(body.cover_url, 400) : (current.cover_url || ''),
             nextStatus,
             nextPublished,
