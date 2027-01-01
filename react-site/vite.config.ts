@@ -13,14 +13,15 @@ export default defineConfig({
         admin: 'admin/index.html',
       },
       output: {
-        // Keep the big, rarely-changing vendors in their own chunks so the browser
-        // can fetch them in parallel and keep them cached across deploys.
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return
-          if (id.includes('/three/')) return 'three'
-          if (id.includes('/node_modules/motion') || id.includes('/node_modules/framer-motion')) return 'motion'
-          if (id.includes('/react') || id.includes('/scheduler/')) return 'react'
-          return 'vendor'
+        // Rolldown merges a chunk's dependencies into it, which is how react's
+        // jsx-runtime ended up inside the motion chunk and dragged motion into
+        // the admin. Ordered groups put react first so jsx-runtime stays there.
+        advancedChunks: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)/ },
+            { name: 'motion', test: /node_modules[\\/]motion/ },
+            { name: 'three', test: /node_modules[\\/]three/ },
+          ],
         },
       },
     },
