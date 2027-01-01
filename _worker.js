@@ -33,6 +33,26 @@ function triggerRebuild(env, ctx, reason) {
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(call);
 }
 
+// IndexNow tells Bing and Yandex a URL changed, so he never has to open a console.
+// Google does not take part in IndexNow; it finds pages through the sitemap.
+const INDEXNOW_KEY = 'koura7f3a9c2d4b6e8f10';
+
+function pingIndexNow(env, ctx, urls) {
+  const list = (urls || []).filter(Boolean);
+  if (!list.length) return;
+  const call = fetch('https://api.indexnow.org/indexnow', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({
+      host: 'koura.top',
+      key: INDEXNOW_KEY,
+      keyLocation: `https://koura.top/${INDEXNOW_KEY}.txt`,
+      urlList: list,
+    }),
+  }).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(call);
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   const headers = new Headers({
     'content-type': 'application/json; charset=utf-8',
@@ -558,7 +578,10 @@ async function handleApi(request, env, url, ctx) {
           .run();
         const page = await db.prepare('SELECT * FROM pages WHERE id = ?').bind(res.meta?.last_row_id).first();
         await logAudit(db, user.id, 'create', 'page', slug);
-        if (status === 'published') triggerRebuild(env, ctx, `page:${slug}`);
+        if (status === 'published') {
+          triggerRebuild(env, ctx, `page:${slug}`);
+          pingIndexNow(env, ctx, [`https://koura.top/ar/${slug}/`, 'https://koura.top/sitemap.xml']);
+        }
         return json({ ok: true, page }, 201);
       } catch {
         return json({ error: 'هذا الرابط مستخدم بالفعل.' }, 409);
@@ -594,6 +617,9 @@ async function handleApi(request, env, url, ctx) {
         const page = await db.prepare('SELECT * FROM pages WHERE id = ?').bind(id).first();
         await logAudit(db, user.id, 'update', 'page', page.slug);
         triggerRebuild(env, ctx, `page:${page.slug}`);
+        if (page.status === 'published') {
+          pingIndexNow(env, ctx, [`https://koura.top/ar/${page.slug}/`, 'https://koura.top/sitemap.xml']);
+        }
         return json({ ok: true, page });
       }
       if (method === 'DELETE') {
@@ -870,7 +896,10 @@ async function handleApi(request, env, url, ctx) {
           .run();
         const post = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(res.meta?.last_row_id).first();
         await logAudit(db, user.id, 'create', 'blog_post', slug);
-        if (status === 'published') triggerRebuild(env, ctx, `post:${slug}`);
+        if (status === 'published') {
+          triggerRebuild(env, ctx, `post:${slug}`);
+          pingIndexNow(env, ctx, [`https://koura.top/ar/blog/${slug}/`, 'https://koura.top/ar/blog/', 'https://koura.top/sitemap.xml']);
+        }
         return json({ ok: true, post }, 201);
       } catch {
         return json({ error: 'هذا الرابط (slug) مستخدم بالفعل.' }, 409);
@@ -913,6 +942,9 @@ async function handleApi(request, env, url, ctx) {
         const updated = await db.prepare('SELECT * FROM blog_posts WHERE id = ?').bind(id).first();
         await logAudit(db, user.id, 'update', 'blog_post', updated.slug);
         triggerRebuild(env, ctx, `post:${updated.slug}`);
+        if (updated.status === 'published') {
+          pingIndexNow(env, ctx, [`https://koura.top/ar/blog/${updated.slug}/`, 'https://koura.top/ar/blog/', 'https://koura.top/sitemap.xml']);
+        }
         return json({ ok: true, post: updated });
       }
       if (method === 'DELETE') {
@@ -1039,6 +1071,30 @@ export default {
 
     // A post written in the admin has no prerendered file until the next build.
     // Serve the blog shell so the client router loads it instead of a 404.
+    // A page created in the admin has no prerendered file until the next build.
+    const sitePageMatch = url.pathname.match(/^\/ar\/([^/]+)\/?$/);
+    if (res.status === 404 && sitePageMatch) {
+      let exists = false;
+      try {
+        const row = await env.DB.prepare("SELECT slug FROM pages WHERE slug = ? AND status = 'published'")
+          .bind(decodeURIComponent(sitePageMatch[1]).toLowerCase())
+          .first();
+        exists = Boolean(row);
+      } catch {
+        exists = false;
+      }
+      if (exists) {
+        const shell = await env.ASSETS.fetch(new URL('/index.html', url.origin));
+        if (shell.ok) {
+          const h = new Headers(shell.headers);
+          h.set('content-type', 'text/html; charset=utf-8');
+          h.set('cache-control', 'public, max-age=60');
+          h.delete('content-length');
+          return new Response(shell.body, { status: 200, headers: h });
+        }
+      }
+    }
+
     const blogMatch = url.pathname.match(/^\/ar\/blog\/([^/]+)\/?$/);
     if (res.status === 404 && blogMatch) {
       // Only fall back for a post that really exists, so a typo still 404s.
