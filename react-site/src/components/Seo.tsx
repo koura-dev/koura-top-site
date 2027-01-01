@@ -113,7 +113,11 @@ export function Seo({
   const { canonical, arUrl, isEn } = buildAlternates(path)
 
   useEffect(() => {
-    document.title = title
+    // Prerendered pages carry any SEO override the admin saved for this route.
+    const override = (window as unknown as { __KOURA_SEO__?: { title?: string; description?: string } }).__KOURA_SEO__
+    const finalTitle = override?.title || title
+    const finalDescription = override?.description || description
+    document.title = finalTitle
 
     const setMeta = (name: string, content: string) => {
       let element = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
@@ -149,18 +153,18 @@ export function Seo({
       element.setAttribute('href', href)
     }
 
-    setMeta('description', description)
+    setMeta('description', finalDescription)
     setMeta('keywords', keywords ?? (isEn ? DEFAULT_KEYWORDS_EN : DEFAULT_KEYWORDS_AR))
     setMeta('robots', 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1')
     setMeta('theme-color', '#09090d')
     setMeta('twitter:card', 'summary_large_image')
-    setMeta('twitter:title', title)
-    setMeta('twitter:description', description)
+    setMeta('twitter:title', finalTitle)
+    setMeta('twitter:description', finalDescription)
     setMeta('twitter:image', OG_IMAGE)
 
     setProperty('og:site_name', 'KOURA')
-    setProperty('og:title', title)
-    setProperty('og:description', description)
+    setProperty('og:title', finalTitle)
+    setProperty('og:description', finalDescription)
     setProperty('og:type', type)
     setProperty('og:locale', isEn ? 'en_US' : 'ar_EG')
     setProperty('og:locale:alternate', isEn ? 'ar_EG' : 'en_US')

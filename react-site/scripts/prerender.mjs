@@ -124,9 +124,28 @@ try {
 
 const pageByRoute = new Map(sitePages.map((page) => [`/ar/${page.slug}/`, page]))
 
+// SEO overrides saved in the admin win over the built-in copy for that route.
+let seoOverrides = {}
+try {
+  const res = await fetch(`${process.env.KOURA_API || SITE_URL}/api/public/seo`, {
+    headers: { accept: 'application/json' },
+  })
+  if (res.ok) {
+    const data = await res.json()
+    for (const row of data.seo || []) {
+      if (row && row.path) seoOverrides[row.path] = { title: row.title || '', description: row.description || '' }
+    }
+  }
+} catch (error) {
+  console.warn('Could not load SEO overrides.', error.message)
+}
+
 const postByRoute = new Map(dbPosts.map((post) => [`/ar/blog/${post.slug}/`, post]))
 
-for (const [route, title, description] of routes) {
+for (const [route, baseTitle, baseDescription] of routes) {
+  const override = seoOverrides[route]
+  const title = override && override.title ? override.title : baseTitle
+  const description = override && override.description ? override.description : baseDescription
   const isEn = route.startsWith('/en/')
   const post = postByRoute.get(route) || null
   const appHtml = serverModule.render(route, post)
@@ -134,6 +153,7 @@ for (const [route, title, description] of routes) {
   const seed = [
     post ? `<script>window.__KOURA_POST__=${JSON.stringify(post).replace(/</g, '\\u003c')}</script>` : '',
     sitePage ? `<script>window.__KOURA_PAGE__=${JSON.stringify(sitePage).replace(/</g, '\\u003c')}</script>` : '',
+    override ? `<script>window.__KOURA_SEO__=${JSON.stringify(override).replace(/</g, '\\u003c')}</script>` : '',
   ].join('')
   const canonical = `${SITE_URL}${route}`
   const arUrl = `${SITE_URL}${isEn ? route.replace(/^\/en\//, '/ar/') : route}`

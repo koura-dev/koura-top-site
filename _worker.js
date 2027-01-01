@@ -239,6 +239,20 @@ async function ensureExtraSchema(db) {
   try {
     await db
       .prepare(
+        `CREATE TABLE IF NOT EXISTS seo (
+          path TEXT PRIMARY KEY,
+          title TEXT NOT NULL DEFAULT '',
+          description TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists.
+  }
+  try {
+    await db
+      .prepare(
         `CREATE TABLE IF NOT EXISTS pages (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           slug TEXT NOT NULL UNIQUE,
@@ -310,6 +324,12 @@ async function handleApi(request, env, url, ctx) {
   await ensureExtraSchema(db);
 
   // ===== Public read-only endpoints for published content =====
+  // SEO overrides he saved in the admin.
+  if (path === '/api/public/seo' && method === 'GET') {
+    const res = await db.prepare('SELECT path, title, description FROM seo').all();
+    return json({ seo: res.results || [] }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
   // Site pages written in the admin.
   if (path === '/api/public/pages' && method === 'GET') {
     const res = await db
@@ -541,6 +561,36 @@ async function handleApi(request, env, url, ctx) {
       if (!Number.isFinite(id)) return json({ error: 'معرّف غير صالح.' }, 400);
       await db.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
       await logAudit(db, user.id, 'delete', 'media', String(id));
+      return json({ ok: true });
+    }
+
+    // SEO overrides: read all, save one, clear one.
+    if (path === '/api/admin/seo' && method === 'GET') {
+      const res = await db.prepare('SELECT path, title, description, updated_at FROM seo ORDER BY path ASC').all();
+      return json({ seo: res.results || [] });
+    }
+
+    if (path === '/api/admin/seo' && method === 'PUT') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const target = String(body.path || '').trim();
+      if (!target.startsWith('/')) return json({ error: 'المسار لازم يبدأ بشرطة مائلة، مثال /ar/pricing/' }, 400);
+      const title = cleanStr(body.title, 200);
+      const description = cleanStr(body.description, 400);
+      if (!title && !description) {
+        await db.prepare('DELETE FROM seo WHERE path = ?').bind(target).run();
+        await logAudit(db, user.id, 'delete', 'seo', target);
+        return json({ ok: true, cleared: true });
+      }
+      await db
+        .prepare(
+          `INSERT INTO seo (path, title, description, updated_at) VALUES (?, ?, ?, datetime('now'))
+           ON CONFLICT(path) DO UPDATE SET title = excluded.title, description = excluded.description, updated_at = datetime('now')`
+        )
+        .bind(target, title, description)
+        .run();
+      await logAudit(db, user.id, 'update', 'seo', target);
+      triggerRebuild(env, ctx, `seo:${target}`);
       return json({ ok: true });
     }
 

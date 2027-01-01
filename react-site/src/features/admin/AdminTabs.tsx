@@ -996,3 +996,118 @@ export function PagesTab() {
     </div>
   )
 }
+
+type SeoRow = { path: string; title: string; description: string; updated_at?: string }
+
+export function SeoTab() {
+  const [rows, setRows] = useState<SeoRow[]>([])
+  const [paths, setPaths] = useState<string[]>([])
+  const [target, setTarget] = useState('')
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [message, setMessage] = useState('')
+
+  const load = async () => {
+    const [seo, posts, pages] = await Promise.all([
+      api<{ seo: SeoRow[] }>('/api/admin/seo'),
+      api<{ posts: Post[] }>('/api/admin/posts'),
+      api<{ pages: SitePage[] }>('/api/admin/pages'),
+    ])
+    setRows(seo.seo)
+    setPaths([
+      '/ar/',
+      '/ar/services/',
+      '/ar/work/',
+      '/ar/about/',
+      '/ar/contact/',
+      '/ar/blog/',
+      ...posts.posts.map((post) => `/ar/blog/${post.slug}/`),
+      ...pages.pages.map((page) => `/ar/${page.slug}/`),
+    ])
+  }
+
+  useEffect(() => {
+    load().catch(() => setMessage('تعذر تحميل إعدادات SEO.'))
+  }, [])
+
+  const pick = (row: SeoRow) => {
+    setTarget(row.path)
+    setTitle(row.title)
+    setDescription(row.description)
+  }
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api('/api/admin/seo', {
+        method: 'PUT',
+        body: JSON.stringify({ path: target, title, description }),
+      })
+      await load()
+      setMessage('تم حفظ إعدادات SEO، وهيتحدث الموقع بعد دقيقة تقريبًا.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر الحفظ.')
+    }
+  }
+
+  return (
+    <div className="grid gap-6">
+      <form onSubmit={save} className="glass-panel grid gap-4 rounded-2xl p-6">
+        <div>
+          <h2 className="text-lg font-bold text-white">SEO</h2>
+          <p className="mt-2 text-sm leading-7 text-stone-300">
+            عدّل عنوان الصفحة في جوجل ووصفها من هنا. لو سبت الحقل فاضي، الموقع بيستخدم العنوان الأصلي. أي تعديل بيعيد بناء الموقع تلقائيًا.
+          </p>
+        </div>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>الصفحة</span>
+          <input
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+            list="seo-paths"
+            dir="ltr"
+            className={inputCls}
+            placeholder="/ar/pricing/"
+            required
+          />
+          <datalist id="seo-paths">
+            {paths.map((path) => (
+              <option key={path} value={path} />
+            ))}
+          </datalist>
+        </label>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>عنوان الصفحة (title)</span>
+          <input value={title} onChange={(event) => setTitle(event.target.value)} className={inputCls} placeholder="مثال: أسعار تصميم المواقع في مصر | KOURA" />
+        </label>
+
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>الوصف (description)</span>
+          <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} className={textareaCls} placeholder="سطرين يشرحوا الصفحة ويخلوا حد يدوس عليها" />
+        </label>
+
+        <button type="submit" className="koura-primary justify-self-start">حفظ SEO</button>
+        {message && <p className="text-sm font-bold text-orange-300">{message}</p>}
+      </form>
+
+      <div className="grid gap-3">
+        {rows.map((row) => (
+          <button
+            key={row.path}
+            type="button"
+            onClick={() => pick(row)}
+            className="glass-panel rounded-2xl p-4 text-start"
+          >
+            <p className="text-sm font-bold text-white" dir="ltr">{row.path}</p>
+            <p className="mt-1 text-xs text-stone-300">{row.title || 'بدون عنوان مخصص'}</p>
+            <p className="mt-1 line-clamp-2 text-xs text-stone-500">{row.description || 'بدون وصف مخصص'}</p>
+          </button>
+        ))}
+      </div>
+      {!rows.length && <p className="text-sm text-stone-400">مفيش صفحات معدّلة يدويًا لحد الآن.</p>}
+    </div>
+  )
+}
