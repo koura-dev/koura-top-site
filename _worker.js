@@ -57,7 +57,8 @@ function pingIndexNow(env, ctx, urls) {
 // the site sends from is the one the reset link comes from.
 async function sendMail(env, { to, subject, text }) {
   const key = env && env.RESEND_API_KEY;
-  const from = (env && env.MAIL_FROM) || 'KOURA <noreply@koura.top>';
+  // He asked for this exact sender on everything the site sends.
+  const from = 'KOURA <info@koura.top>';
   if (!key) return { sent: false, reason: 'no-mail-provider' };
   try {
     const res = await fetch('https://api.resend.com/emails', {
