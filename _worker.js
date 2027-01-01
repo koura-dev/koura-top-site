@@ -56,8 +56,9 @@ function pingIndexNow(env, ctx, urls) {
 // Outbound mail. The provider key lives in the Pages secrets, so the same address
 // the site sends from is the one the reset link comes from.
 async function sendMail(env, { to, subject, text }) {
-  // Cloudflare's own Email Sending binding wins when it exists: no third party,
-  // no API key. Resend stays as the fallback until that path is confirmed.
+  // Cloudflare's Email Sending binding, if this project ever moves off Pages:
+  // Pages rejects a send_email binding at build time, so on Pages this branch
+  // never runs and Resend is the live path.
   if (env && env.EMAIL && typeof env.EMAIL.send === 'function') {
     try {
       await env.EMAIL.send({
