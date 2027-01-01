@@ -8,6 +8,14 @@ export default defineConfig({
   publicDir: 'public',
   build: {
     rollupOptions: {
+      input: {
+        main: 'index.html',
+        admin: 'admin/index.html',
+      },
+    },
+  },
+  build: {
+    rollupOptions: {
       output: {
         // Keep the big, rarely-changing vendors in their own chunks so the browser
         // can fetch them in parallel and keep them cached across deploys.

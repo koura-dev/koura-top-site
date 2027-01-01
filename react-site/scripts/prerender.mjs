@@ -234,9 +234,9 @@ await fs.copyFile(path.join(root, '..', '_worker.js'), path.join(dist, '_worker.
 await fs.copyFile(path.join(root, '..', '_headers'), path.join(dist, '_headers'))
 await fs.copyFile(path.join(root, '..', '_redirects'), path.join(dist, '_redirects'))
 await fs.mkdir(path.join(dist, 'admin'), { recursive: true })
-// The admin panel is noindex and needs no ad loader.
-const adminHtml = template.replace(/\s*<script async src="https:\/\/pagead2\.googlesyndication\.com[^>]*><\/script>/, '')
-await fs.writeFile(path.join(dist, 'admin', 'index.html'), adminHtml)
+// The admin is its own Vite entry now, built straight into dist/admin/index.html.
+// Only make sure the directory exists; never overwrite it with the site template.
+await fs.mkdir(path.join(dist, 'admin'), { recursive: true })
 
 // Sitemap built from the same list as the pages, so it cannot drift from what exists.
 const today = new Date().toISOString().slice(0, 10)
