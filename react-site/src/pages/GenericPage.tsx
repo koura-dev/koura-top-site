@@ -22,7 +22,13 @@ const featureSets: Record<string, string[]> = {
 export function GenericPage() {
   const location = useLocation()
   const isEnglish = location.pathname.startsWith('/en/')
-  const [sitePage, setSitePage] = useState<SitePage | null>(null)
+  const [sitePage, setSitePage] = useState<SitePage | null>(() => {
+    if (typeof window === 'undefined') return null
+    const embedded = (window as unknown as { __KOURA_PAGE__?: SitePage }).__KOURA_PAGE__
+    if (!embedded) return null
+    const slug = location.pathname.replace(/^\/ar\//, '').replace(/\/$/, '')
+    return embedded.slug === slug ? embedded : null
+  })
 
   // A page he created in the admin wins over the built-in generic copy.
   useEffect(() => {

@@ -90,14 +90,31 @@ if (!dbPosts.length) {
 }
 
 // Site pages written in the admin, so they get real HTML and a sitemap entry.
+let sitePages = []
 try {
   const res = await fetch(`${process.env.KOURA_API || SITE_URL}/api/public/pages`, {
     headers: { accept: 'application/json' },
   })
   if (res.ok) {
     const data = await res.json()
-    for (const page of data.pages || []) {
-      if (!page || !page.slug || !page.title_ar) continue
+    const apiBase = process.env.KOURA_API || SITE_URL
+    sitePages = await Promise.all(
+      (data.pages || [])
+        .filter((page) => page && page.slug && page.title_ar)
+        .map(async (page) => {
+          try {
+            const detail = await fetch(`${apiBase}/api/public/pages/${encodeURIComponent(page.slug)}`, {
+              headers: { accept: 'application/json' },
+            })
+            if (!detail.ok) return page
+            const body = await detail.json()
+            return body.page ? { ...page, ...body.page } : page
+          } catch {
+            return page
+          }
+        }),
+    )
+    for (const page of sitePages) {
       routes.push([`/ar/${page.slug}/`, `${page.title_ar} | KOURA`, (page.description_ar || page.title_ar).slice(0, 200)])
     }
   }
@@ -105,15 +122,19 @@ try {
   console.warn('Could not load site pages; they will still render from the API.', error.message)
 }
 
+const pageByRoute = new Map(sitePages.map((page) => [`/ar/${page.slug}/`, page]))
+
 const postByRoute = new Map(dbPosts.map((post) => [`/ar/blog/${post.slug}/`, post]))
 
 for (const [route, title, description] of routes) {
   const isEn = route.startsWith('/en/')
   const post = postByRoute.get(route) || null
   const appHtml = serverModule.render(route, post)
-  const seed = post
-    ? `<script>window.__KOURA_POST__=${JSON.stringify(post).replace(/</g, '\\u003c')}</script>`
-    : ''
+  const sitePage = pageByRoute.get(route) || null
+  const seed = [
+    post ? `<script>window.__KOURA_POST__=${JSON.stringify(post).replace(/</g, '\\u003c')}</script>` : '',
+    sitePage ? `<script>window.__KOURA_PAGE__=${JSON.stringify(sitePage).replace(/</g, '\\u003c')}</script>` : '',
+  ].join('')
   const canonical = `${SITE_URL}${route}`
   const arUrl = `${SITE_URL}${isEn ? route.replace(/^\/en\//, '/ar/') : route}`
   const enUrl = `${SITE_URL}${isEn ? route : route.replace(/^\/ar\//, '/en/')}`
