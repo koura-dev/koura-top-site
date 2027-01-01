@@ -48,7 +48,7 @@ type Project = {
 }
 
 const inputCls =
-  'h-11 rounded-xl border border-white/15 bg-[#100c0a] px-3 text-sm text-white outline-none transition focus:border-orange-400'
+  'h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 text-sm text-white outline-none transition focus:border-orange-400'
 const textareaCls =
   'rounded-xl border border-white/15 bg-[#100c0a] p-3 text-sm text-white outline-none transition focus:border-orange-400'
 const cardCls = 'rounded-2xl border border-orange-400/15 bg-[#14100e] p-5'
@@ -65,7 +65,7 @@ export function OverviewTab() {
           <RefreshCw size={15} />تحديث
         </button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         {[
           ['إجمالي الطلبات', stats.totalInquiries || 0],
           ['طلبات جديدة', stats.newInquiries || 0],
@@ -76,7 +76,7 @@ export function OverviewTab() {
         ].map(([label, value]) => (
           <div key={String(label)} className={cardCls}>
             <span className="text-sm text-stone-400">{label}</span>
-            <b className="gradient-text-orange mt-3 block text-3xl font-extrabold">{value}</b>
+            <b className="gradient-text-orange mt-2 block text-2xl font-extrabold sm:mt-3 sm:text-3xl">{value}</b>
           </div>
         ))}
       </div>
@@ -651,7 +651,7 @@ export function MediaTab() {
         {copied && <p className="mt-2 break-all text-xs text-stone-400">تم النسخ: {copied}</p>}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         {uploads.map((item) => (
           <div key={item.id} className="glass-panel overflow-hidden rounded-2xl">
             <img src={item.url} alt={item.filename} className="h-40 w-full object-cover" loading="lazy" />
@@ -794,7 +794,7 @@ export function AdsTab() {
         {message && <p className="text-sm font-bold text-orange-300">{message}</p>}
       </form>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         {ads.map((ad) => (
           <div key={ad.id} className="glass-panel overflow-hidden rounded-2xl">
             <img src={ad.image_url} alt={ad.title || 'إعلان'} className="h-40 w-full object-cover" loading="lazy" />
