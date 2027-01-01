@@ -375,7 +375,12 @@ async function handleApi(request, env, url, ctx) {
     }
     try {
       const cnt = await getAdminUserCount(db);
-      return json({ ok: true, dbBound: true, needsSetup: cnt === 0 });
+      return json({
+        ok: true,
+        dbBound: true,
+        needsSetup: cnt === 0,
+        mail: Boolean(env && env.RESEND_API_KEY),
+      });
     } catch {
       return json({ ok: false, dbBound: true, error: 'Database schema not applied. Run db/schema.sql on D1.' }, 500);
     }
@@ -575,7 +580,17 @@ async function handleApi(request, env, url, ctx) {
         text: `لتعيين كلمة مرور جديدة، افتح الرابط ده خلال ساعة:\n${link}\n\nلو مش أنت اللي طلبت، تجاهل الرسالة.`,
       });
       await logAudit(db, user.id, 'password_reset_request', 'user', mail.sent ? 'sent' : mail.reason || 'failed');
-      return json({ ok: true, mailSent: Boolean(mail.sent) });
+      if (!mail.sent) {
+        return json(
+          {
+            ok: false,
+            mailSent: false,
+            error: 'إرسال البريد من الموقع مش مفعّل حاليًا. غيّر كلمة المرور من تبويب «الحسابات» وأنت مسجّل الدخول.',
+          },
+          503
+        );
+      }
+      return json({ ok: true, mailSent: true });
     }
     return json({ ok: true, mailSent: false });
   }

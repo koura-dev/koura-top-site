@@ -30,7 +30,6 @@ export function AdminApp() {
     if (typeof window === 'undefined') return ''
     return new URLSearchParams(window.location.search).get('reset') || ''
   })
-  const [forgotOpen, setForgotOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -116,22 +115,6 @@ export function AdminApp() {
     }
   }
 
-  const submitForgot = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setAuthError('')
-    const form = new FormData(event.currentTarget)
-    try {
-      await api('/api/auth/forgot', {
-        method: 'POST',
-        body: JSON.stringify({ email: String(form.get('email') || '') }),
-      })
-      setAuthNotice('لو البريد مسجل عندنا، رابط إعادة التعيين بيوصله خلال دقائق.')
-      setForgotOpen(false)
-    } catch {
-      setAuthError('تعذر إرسال الرابط.')
-    }
-  }
-
   if (booting) {
     return <div className="grid min-h-screen place-items-center bg-[#09090d] text-white">جارٍ تحميل لوحة التحكم...</div>
   }
@@ -153,13 +136,6 @@ export function AdminApp() {
               <button className="koura-primary w-full">حفظ كلمة المرور</button>
             </form>
           )}
-          {forgotOpen && (
-            <form onSubmit={submitForgot} className="mb-6 grid gap-4 rounded-2xl border border-white/10 p-4">
-              <h2 className="text-lg font-extrabold">استعادة كلمة المرور</h2>
-              <label className="grid gap-2 text-sm text-stone-200"><span>البريد الإلكتروني</span><input name="email" type="email" required className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
-              <button className="koura-secondary w-full">ابعتلي رابط</button>
-            </form>
-          )}
           {needsSetup ? (
             <form onSubmit={setup} className="grid gap-4">
               <h1 className="text-2xl font-extrabold">إعداد حساب الأدمن الأول</h1>
@@ -174,9 +150,11 @@ export function AdminApp() {
               <label className="grid gap-2 text-sm text-stone-200"><span>البريد الإلكتروني</span><input name="email" type="email" required className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
               <label className="grid gap-2 text-sm text-stone-200"><span>كلمة المرور</span><input name="password" type="password" required className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
               <button className="koura-primary w-full">دخول</button>
-              <button type="button" onClick={() => setForgotOpen(true)} className="text-xs text-stone-400 underline">
-                نسيت كلمة المرور؟
-              </button>
+              <p className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-6 text-stone-400">
+                إرسال البريد من الموقع مش مفعّل حاليًا، فمفيش رابط استعادة بالبريد.
+                لو نسيت كلمة المرور وأنت مسجّل الدخول على جهاز، غيّرها من تبويب «الحسابات».
+                لو مش مسجّل الدخول على أي جهاز، تواصل مع فريق KOURA على واتساب +201145237482.
+              </p>
             </form>
           )}
         </div>

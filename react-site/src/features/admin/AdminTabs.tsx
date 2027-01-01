@@ -1190,7 +1190,9 @@ export function AccountsTab() {
           <input type="password" value={next} onChange={(event) => setNext(event.target.value)} className={inputCls} required minLength={8} />
         </label>
         <button type="submit" className="koura-primary justify-self-start">تغيير كلمة المرور</button>
-        <p className="text-xs text-stone-400">لو نسيتها، فيه رابط "نسيت كلمة المرور؟" في صفحة الدخول بيبعت رابط على بريدك.</p>
+        <p className="text-xs leading-6 text-stone-400">
+          غيّر كلمة المرور من هنا وأنت مسجّل الدخول. إرسال روابط الاستعادة بالبريد مش مفعّل حاليًا، فلو نسيت كلمة المرور وأنت خارج الحساب، تواصل مع فريق KOURA على واتساب +201145237482.
+        </p>
       </form>
 
       <form onSubmit={addUser} className="glass-panel grid gap-4 rounded-2xl p-6">
