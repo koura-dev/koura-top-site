@@ -485,6 +485,7 @@ export function PostsTab() {
               </span>
             </div>
             <p className="mt-2 text-xs text-stone-400" dir="ltr">Slug: {post.slug}</p>
+            <p className="mt-1 text-xs font-bold text-orange-300">{post.views ?? 0} مشاهدة</p>
             {post.excerpt_ar && <p className="mt-3 text-sm leading-7 text-stone-300">{post.excerpt_ar}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => edit(post)} className="h-9 rounded-xl border border-white/15 px-3 text-sm font-bold hover:border-orange-400/50">تعديل</button>
