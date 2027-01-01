@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { LayoutDashboard, LogOut, Mail, Settings, FileText, Menu, Briefcase, Image, ExternalLink, Search } from 'lucide-react'
+import { LayoutDashboard, LogOut, Mail, Settings, FileText, Menu, X, Briefcase, Image, ExternalLink, Search } from 'lucide-react'
 import { api } from '../../services/api'
 import { AccountsTab, AdsTab, InquiriesTab, MediaTab, OverviewTab, PagesTab, PostsTab, ProjectsTab, SeoTab, SettingsTab } from './AdminTabs'
 
@@ -188,6 +188,14 @@ export function AdminApp() {
     <div className="min-h-screen bg-[#09090d] text-stone-100" dir="rtl">
       {menuOpen && <button aria-label="إغلاق القائمة" className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <aside className={`fixed inset-y-0 right-0 z-50 w-[260px] border-l border-orange-400/15 bg-[#120e0b] p-4 transition-transform lg:translate-x-0 ${menuOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(false)}
+          aria-label="إغلاق القائمة"
+          className="absolute left-3 top-3 grid size-10 place-items-center rounded-xl border border-white/15 text-stone-300 lg:hidden"
+        >
+          <X size={18} />
+        </button>
         <div className="mb-8 flex items-center gap-3 px-2">
           <img src="/assets/img/badge-64.png" alt="KOURA" width="36" height="36" className="rounded-xl" />
           <b className="gradient-text-orange text-lg tracking-wider">KOURA</b>
