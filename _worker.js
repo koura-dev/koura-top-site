@@ -185,6 +185,45 @@ async function getAdminUserCount(db) {
   return Number(row?.cnt || 0);
 }
 
+// Which tab each admin API path belongs to. The owner always has all of them.
+const ADMIN_SCOPES = [
+  ['/api/admin/users', 'accounts'],
+  ['/api/admin/password', 'password'],
+  ['/api/admin/uploads', 'media'],
+  ['/api/admin/posts', 'posts'],
+  ['/api/admin/pages', 'pages'],
+  ['/api/admin/ads', 'ads'],
+  ['/api/admin/seo', 'seo'],
+  ['/api/admin/projects', 'projects'],
+  ['/api/admin/inquiries', 'inquiries'],
+  ['/api/admin/settings', 'settings'],
+  ['/api/admin/overview', 'overview'],
+];
+
+function parsePermissions(raw) {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter((item) => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function scopeFor(path) {
+  const hit = ADMIN_SCOPES.find(([prefix]) => path === prefix || path.startsWith(prefix + '/'));
+  return hit ? hit[1] : null;
+}
+
+function canUse(user, scope) {
+  if (!user) return false;
+  if (user.role === 'owner') return true;
+  if (!scope) return true;
+  if (scope === 'password') return true;
+  if (scope === 'accounts') return false;
+  return (user.permissions || []).includes(scope);
+}
+
 async function getSessionUser(request, db) {
   const cookies = parseCookies(request.headers.get('cookie'));
   const token = cookies[SESSION_COOKIE];
@@ -192,7 +231,7 @@ async function getSessionUser(request, db) {
   const tokenHash = await sha256Hex(token);
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.role, s.id AS session_id, s.expires_at
+      `SELECT u.id, u.email, u.name, u.role, u.permissions, s.id AS session_id, s.expires_at
        FROM sessions s
        JOIN admin_users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
@@ -204,7 +243,14 @@ async function getSessionUser(request, db) {
     await db.prepare('DELETE FROM sessions WHERE id = ?').bind(row.session_id).run();
     return null;
   }
-  return { id: row.id, email: row.email, name: row.name, role: row.role, sessionId: row.session_id };
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    permissions: parsePermissions(row.permissions),
+    sessionId: row.session_id,
+  };
 }
 
 async function createSession(db, userId, requestUrl) {
@@ -351,6 +397,7 @@ async function ensureExtraSchema(db) {
     // Ignore if already exists.
   }
   const cols = [
+    "ALTER TABLE admin_users ADD COLUMN permissions TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE blog_posts ADD COLUMN content_ar TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE blog_posts ADD COLUMN content_en TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE blog_posts ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''",
@@ -660,6 +707,13 @@ async function handleApi(request, env, url, ctx) {
     if (!user) return json({ error: 'يلزم تسجيل الدخول.' }, 401);
     await ensureExtraSchema(db);
 
+    // A restricted admin cannot reach a section they were not given, and cannot
+    // touch accounts at all. The owner is never restricted.
+    const scope = scopeFor(path);
+    if (!canUse(user, scope)) {
+      return json({ error: 'مالكش صلاحية على القسم ده.' }, 403);
+    }
+
     // Media library: list.
     if (path === '/api/admin/uploads' && method === 'GET') {
       const res = await db
@@ -712,8 +766,11 @@ async function handleApi(request, env, url, ctx) {
 
     // Admin accounts: list, add, remove, and change your own password.
     if (path === '/api/admin/users' && method === 'GET') {
-      const res = await db.prepare('SELECT id, email, name, role, created_at FROM admin_users ORDER BY id ASC').all();
-      return json({ users: res.results || [] });
+      const res = await db
+        .prepare('SELECT id, email, name, role, permissions, created_at FROM admin_users ORDER BY id ASC')
+        .all();
+      const users = (res.results || []).map((row) => ({ ...row, permissions: parsePermissions(row.permissions) }));
+      return json({ users });
     }
 
     if (path === '/api/admin/users' && method === 'POST') {
@@ -725,10 +782,11 @@ async function handleApi(request, env, url, ctx) {
       if (!email || !email.includes('@')) return json({ error: 'بريد إلكتروني غير صالح.' }, 400);
       if (password.length < 8) return json({ error: 'كلمة المرور لازم 8 حروف على الأقل.' }, 400);
       const { hash, salt } = await hashPassword(password);
+      const permissions = Array.isArray(body.permissions) ? body.permissions.filter((item) => typeof item === 'string') : [];
       try {
         await db
-          .prepare("INSERT INTO admin_users (email, name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin')")
-          .bind(email, name, hash, salt)
+          .prepare("INSERT INTO admin_users (email, name, password_hash, password_salt, role, permissions) VALUES (?, ?, ?, ?, 'admin', ?)")
+          .bind(email, name, hash, salt, JSON.stringify(permissions))
           .run();
       } catch {
         return json({ error: 'البريد ده مستخدم بالفعل.' }, 409);
@@ -738,6 +796,21 @@ async function handleApi(request, env, url, ctx) {
     }
 
     const userMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
+    if (userMatch && method === 'PATCH') {
+      const id = Number(userMatch[1]);
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const target = await db.prepare('SELECT id, role FROM admin_users WHERE id = ?').bind(id).first();
+      if (!target) return json({ error: 'الحساب غير موجود.' }, 404);
+      if (target.role === 'owner') return json({ error: 'صلاحيات المالك ثابتة، مش ممكن تتقيد.' }, 400);
+      const permissions = Array.isArray(body.permissions)
+        ? body.permissions.filter((item) => typeof item === 'string' && item !== 'accounts')
+        : [];
+      await db.prepare('UPDATE admin_users SET permissions = ? WHERE id = ?').bind(JSON.stringify(permissions), id).run();
+      await logAudit(db, user.id, 'update', 'admin_user_permissions', String(id));
+      return json({ ok: true, permissions });
+    }
+
     if (userMatch && method === 'DELETE') {
       const id = Number(userMatch[1]);
       if (id === user.id) return json({ error: 'مش ممكن تحذف حسابك الحالي.' }, 400);

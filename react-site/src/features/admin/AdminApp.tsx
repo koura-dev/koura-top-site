@@ -23,7 +23,12 @@ export function AdminApp() {
   const [booting, setBooting] = useState(true)
   const [authenticated, setAuthenticated] = useState(false)
   const [needsSetup, setNeedsSetup] = useState(false)
-  const [user, setUser] = useState<{ name?: string; email?: string } | null>(null)
+  const [user, setUser] = useState<{
+    name?: string
+    email?: string
+    role?: string
+    permissions?: string[]
+  } | null>(null)
   const [authError, setAuthError] = useState('')
   const [authNotice, setAuthNotice] = useState('')
   const [resetToken] = useState(() => {
@@ -44,7 +49,7 @@ export function AdminApp() {
     try {
       const health = await api<{ dbBound: boolean; needsSetup: boolean }>('/api/health')
       if (!health.dbBound) throw new Error('قاعدة بيانات D1 غير مربوطة.')
-      const me = await api<{ authenticated: boolean; needsSetup: boolean; user: { name?: string; email?: string } | null }>('/api/auth/me')
+      const me = await api<{ authenticated: boolean; needsSetup: boolean; user: { name?: string; email?: string; role?: string; permissions?: string[] } | null }>('/api/auth/me')
       setNeedsSetup(me.needsSetup)
       setAuthenticated(me.authenticated)
       setUser(me.user)
@@ -162,6 +167,16 @@ export function AdminApp() {
     )
   }
 
+  // The owner sees everything. A restricted admin sees only their sections and
+  // never the accounts screen; the server enforces the same list.
+  const isOwner = user?.role === 'owner'
+  const granted = user?.permissions || []
+  const allowedTabs: Tab[] = isOwner
+    ? ['overview', 'inquiries', 'projects', 'posts', 'media', 'ads', 'pages', 'seo', 'accounts', 'settings']
+    : (['overview', 'inquiries', 'projects', 'posts', 'media', 'ads', 'pages', 'seo', 'settings'] as Tab[]).filter((tab) =>
+        granted.includes(tab),
+      )
+
   return (
     <div className="min-h-screen bg-[#09090d] text-stone-100" dir="rtl">
       {menuOpen && <button aria-label="إغلاق القائمة" className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setMenuOpen(false)} />}
@@ -190,7 +205,9 @@ export function AdminApp() {
             ['seo', Search, 'SEO'],
             ['accounts', Settings, 'الحسابات'],
             ['settings', Settings, 'إعدادات الموقع'],
-          ] as [Tab, typeof LayoutDashboard, string][]).map(([tab, Icon, label]) => (
+          ]
+            .filter(([tab]) => allowedTabs.includes(tab as Tab))
+            .map(([tab, Icon, label]) => (
             <button
               key={tab}
               type="button"
@@ -229,16 +246,16 @@ export function AdminApp() {
           <a href="/ar/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-orange-400/30 bg-orange-500/10 px-4 py-2 text-sm font-bold text-orange-300 transition hover:bg-orange-500/20">عرض الموقع</a>
         </header>
         <div className="p-4 lg:p-8">
-          {activeTab === 'overview' && <OverviewTab />}
-          {activeTab === 'inquiries' && <InquiriesTab />}
-          {activeTab === 'media' && <MediaTab />}
-          {activeTab === 'ads' && <AdsTab />}
-          {activeTab === 'pages' && <PagesTab />}
-          {activeTab === 'seo' && <SeoTab />}
-          {activeTab === 'accounts' && <AccountsTab />}
-          {activeTab === 'projects' && <ProjectsTab />}
-          {activeTab === 'posts' && <PostsTab />}
-          {activeTab === 'settings' && <SettingsTab />}
+          {activeTab === 'overview' && allowedTabs.includes('overview') && <OverviewTab />}
+          {activeTab === 'inquiries' && allowedTabs.includes('inquiries') && <InquiriesTab />}
+          {activeTab === 'media' && allowedTabs.includes('media') && <MediaTab />}
+          {activeTab === 'ads' && allowedTabs.includes('ads') && <AdsTab />}
+          {activeTab === 'pages' && allowedTabs.includes('pages') && <PagesTab />}
+          {activeTab === 'seo' && allowedTabs.includes('seo') && <SeoTab />}
+          {activeTab === 'accounts' && allowedTabs.includes('accounts') && <AccountsTab />}
+          {activeTab === 'projects' && allowedTabs.includes('projects') && <ProjectsTab />}
+          {activeTab === 'posts' && allowedTabs.includes('posts') && <PostsTab />}
+          {activeTab === 'settings' && allowedTabs.includes('settings') && <SettingsTab />}
         </div>
       </main>
     </div>

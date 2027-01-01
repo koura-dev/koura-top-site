@@ -1114,10 +1114,23 @@ export function SeoTab() {
   )
 }
 
-type AdminUser = { id: number; email: string; name: string; role: string; created_at?: string }
+type AdminUser = { id: number; email: string; name: string; role: string; permissions?: string[]; created_at?: string }
+
+const PERMISSION_TABS: Array<[string, string]> = [
+  ['overview', 'نظرة عامة'],
+  ['inquiries', 'طلبات العملاء'],
+  ['projects', 'المشاريع'],
+  ['posts', 'مقالات المدونة'],
+  ['media', 'الصور'],
+  ['ads', 'الإعلانات'],
+  ['pages', 'الصفحات'],
+  ['seo', 'SEO'],
+  ['settings', 'إعدادات الموقع'],
+]
 
 export function AccountsTab() {
   const [users, setUsers] = useState<AdminUser[]>([])
+  const [newPermissions, setNewPermissions] = useState<string[]>(['overview', 'posts'])
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -1140,7 +1153,7 @@ export function AccountsTab() {
     try {
       await api('/api/admin/users', {
         method: 'POST',
-        body: JSON.stringify({ email, name, password }),
+        body: JSON.stringify({ email, name, password, permissions: newPermissions }),
       })
       setEmail('')
       setName('')
@@ -1165,6 +1178,16 @@ export function AccountsTab() {
       setMessage('تم تغيير كلمة المرور.')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'تعذر تغيير كلمة المرور.')
+    }
+  }
+
+  const savePermissions = async (id: number, permissions: string[]) => {
+    try {
+      await api(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ permissions }) })
+      await load()
+      setMessage('تم تحديث الصلاحيات.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر تحديث الصلاحيات.')
     }
   }
 
@@ -1209,6 +1232,27 @@ export function AccountsTab() {
           <span>كلمة المرور</span>
           <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={inputCls} required minLength={8} />
         </label>
+        <div className="grid gap-2 text-sm text-stone-200">
+          <span>الأقسام المسموحة</span>
+          <div className="grid grid-cols-2 gap-2">
+            {PERMISSION_TABS.map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-xs text-stone-300">
+                <input
+                  type="checkbox"
+                  checked={newPermissions.includes(key)}
+                  onChange={(event) =>
+                    setNewPermissions((current) =>
+                      event.target.checked ? [...current, key] : current.filter((item) => item !== key),
+                    )
+                  }
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500">حسابات الأدمن مايقدروش يوصلوا لقسم الحسابات أو يعدّلوا صلاحياتهم.</p>
+        </div>
+
         <button type="submit" className="koura-primary justify-self-start">إضافة الحساب</button>
       </form>
 
@@ -1222,7 +1266,7 @@ export function AccountsTab() {
               <p className="text-sm font-bold text-white">{user.name || user.email}</p>
               <p className="text-xs text-stone-400" dir="ltr">{user.email}</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs text-stone-500">{user.role === 'owner' ? 'مالك' : 'أدمن'}</span>
               {user.role !== 'owner' && (
                 <button type="button" onClick={() => removeUser(user.id)} className="rounded-full border border-rose-400/40 px-3 text-xs text-rose-300">
@@ -1230,6 +1274,30 @@ export function AccountsTab() {
                 </button>
               )}
             </div>
+            {user.role !== 'owner' && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {PERMISSION_TABS.map(([key, label]) => {
+                  const on = (user.permissions || []).includes(key)
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() =>
+                        savePermissions(
+                          user.id,
+                          on ? (user.permissions || []).filter((item) => item !== key) : [...(user.permissions || []), key],
+                        )
+                      }
+                      className={`rounded-full border px-3 py-1 text-xs ${
+                        on ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300' : 'border-white/15 text-stone-400'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
         ))}
       </div>
