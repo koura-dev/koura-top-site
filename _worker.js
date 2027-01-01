@@ -53,6 +53,24 @@ function pingIndexNow(env, ctx, urls) {
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(call);
 }
 
+// Outbound mail. The provider key lives in the Pages secrets, so the same address
+// the site sends from is the one the reset link comes from.
+async function sendMail(env, { to, subject, text }) {
+  const key = env && env.RESEND_API_KEY;
+  const from = (env && env.MAIL_FROM) || 'KOURA <noreply@koura.top>';
+  if (!key) return { sent: false, reason: 'no-mail-provider' };
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from, to: [to], subject, text }),
+    });
+    return { sent: res.ok, status: res.status };
+  } catch {
+    return { sent: false, reason: 'request-failed' };
+  }
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   const headers = new Headers({
     'content-type': 'application/json; charset=utf-8',
@@ -239,6 +257,35 @@ async function ensureExtraSchema(db) {
   try {
     await db
       .prepare(
+        `CREATE TABLE IF NOT EXISTS post_views (
+          slug TEXT PRIMARY KEY,
+          count INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists.
+  }
+  try {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS password_resets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          token_hash TEXT NOT NULL UNIQUE,
+          expires_at TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore if already exists.
+  }
+  try {
+    await db
+      .prepare(
         `CREATE TABLE IF NOT EXISTS seo (
           path TEXT PRIMARY KEY,
           title TEXT NOT NULL DEFAULT '',
@@ -324,6 +371,23 @@ async function handleApi(request, env, url, ctx) {
   await ensureExtraSchema(db);
 
   // ===== Public read-only endpoints for published content =====
+  // One hit per article read. Cheap upsert, no session needed.
+  if (path === '/api/views' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const slug = cleanStr(body && body.slug, 120);
+    if (!slug) return json({ error: 'bad slug' }, 400);
+    const post = await db.prepare("SELECT slug FROM blog_posts WHERE slug = ? AND status = 'published'").bind(slug).first();
+    if (!post) return json({ ok: false }, 404);
+    await db
+      .prepare(
+        `INSERT INTO post_views (slug, count) VALUES (?, 1)
+         ON CONFLICT(slug) DO UPDATE SET count = count + 1, updated_at = datetime('now')`
+      )
+      .bind(slug)
+      .run();
+    return json({ ok: true });
+  }
+
   // SEO overrides he saved in the admin.
   if (path === '/api/public/seo' && method === 'GET') {
     const res = await db.prepare('SELECT path, title, description FROM seo').all();
@@ -471,6 +535,56 @@ async function handleApi(request, env, url, ctx) {
   }
 
   // Auth: login.
+  if (path === '/api/auth/forgot' && method === 'POST') {
+    const body = await readJsonBody(request);
+    if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+    const email = cleanStr(body.email, 160).toLowerCase();
+    const user = email
+      ? await db.prepare('SELECT id, email FROM admin_users WHERE email = ?').bind(email).first()
+      : null;
+    // Same answer either way, so this cannot be used to discover accounts.
+    if (user) {
+      const token = bytesToHex(crypto.getRandomValues(new Uint8Array(24)));
+      const tokenHash = await sha256Hex(token);
+      const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      await db
+        .prepare('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)')
+        .bind(user.id, tokenHash, expires)
+        .run();
+      const link = `https://koura.top/admin/?reset=${token}`;
+      const mail = await sendMail(env, {
+        to: user.email,
+        subject: 'إعادة تعيين كلمة المرور - KOURA',
+        text: `لتعيين كلمة مرور جديدة، افتح الرابط ده خلال ساعة:\n${link}\n\nلو مش أنت اللي طلبت، تجاهل الرسالة.`,
+      });
+      await logAudit(db, user.id, 'password_reset_request', 'user', mail.sent ? 'sent' : mail.reason || 'failed');
+      return json({ ok: true, mailSent: Boolean(mail.sent) });
+    }
+    return json({ ok: true, mailSent: false });
+  }
+
+  if (path === '/api/auth/reset' && method === 'POST') {
+    const body = await readJsonBody(request);
+    if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+    const token = String(body.token || '').trim();
+    const password = String(body.password || '');
+    if (!token || password.length < 8) return json({ error: 'كلمة المرور لازم 8 حروف على الأقل.' }, 400);
+    const tokenHash = await sha256Hex(token);
+    const row = await db
+      .prepare("SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = ?")
+      .bind(tokenHash)
+      .first();
+    if (!row || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
+      return json({ error: 'الرابط غير صالح أو انتهت مدته.' }, 400);
+    }
+    const { hash, salt } = await hashPassword(password);
+    await db.prepare('UPDATE admin_users SET password_hash = ?, password_salt = ? WHERE id = ?').bind(hash, salt, row.user_id).run();
+    await db.prepare("UPDATE password_resets SET used_at = datetime('now') WHERE id = ?").bind(row.id).run();
+    await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.user_id).run();
+    await logAudit(db, row.user_id, 'password_reset', 'user', 'done');
+    return json({ ok: true });
+  }
+
   if (path === '/api/auth/login' && method === 'POST') {
     const body = await readJsonBody(request);
     if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
@@ -561,6 +675,69 @@ async function handleApi(request, env, url, ctx) {
       if (!Number.isFinite(id)) return json({ error: 'معرّف غير صالح.' }, 400);
       await db.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
       await logAudit(db, user.id, 'delete', 'media', String(id));
+      return json({ ok: true });
+    }
+
+    // Admin accounts: list, add, remove, and change your own password.
+    if (path === '/api/admin/users' && method === 'GET') {
+      const res = await db.prepare('SELECT id, email, name, role, created_at FROM admin_users ORDER BY id ASC').all();
+      return json({ users: res.results || [] });
+    }
+
+    if (path === '/api/admin/users' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const email = cleanStr(body.email, 160).toLowerCase();
+      const name = cleanStr(body.name, 120) || email;
+      const password = String(body.password || '');
+      if (!email || !email.includes('@')) return json({ error: 'بريد إلكتروني غير صالح.' }, 400);
+      if (password.length < 8) return json({ error: 'كلمة المرور لازم 8 حروف على الأقل.' }, 400);
+      const { hash, salt } = await hashPassword(password);
+      try {
+        await db
+          .prepare("INSERT INTO admin_users (email, name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin')")
+          .bind(email, name, hash, salt)
+          .run();
+      } catch {
+        return json({ error: 'البريد ده مستخدم بالفعل.' }, 409);
+      }
+      await logAudit(db, user.id, 'create', 'admin_user', email);
+      return json({ ok: true }, 201);
+    }
+
+    const userMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
+    if (userMatch && method === 'DELETE') {
+      const id = Number(userMatch[1]);
+      if (id === user.id) return json({ error: 'مش ممكن تحذف حسابك الحالي.' }, 400);
+      const owners = await db.prepare("SELECT COUNT(*) AS cnt FROM admin_users WHERE role = 'owner'").first();
+      const target = await db.prepare('SELECT id, role FROM admin_users WHERE id = ?').bind(id).first();
+      if (!target) return json({ error: 'الحساب غير موجود.' }, 404);
+      if (target.role === 'owner' && Number(owners?.cnt || 0) <= 1) {
+        return json({ error: 'لازم يفضل حساب مالك واحد على الأقل.' }, 400);
+      }
+      await db.prepare('DELETE FROM admin_users WHERE id = ?').bind(id).run();
+      await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run();
+      await logAudit(db, user.id, 'delete', 'admin_user', String(id));
+      return json({ ok: true });
+    }
+
+    if (path === '/api/admin/password' && method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!body) return json({ error: 'بيانات غير صالحة.' }, 400);
+      const current = String(body.current || '');
+      const next = String(body.next || '');
+      if (next.length < 8) return json({ error: 'كلمة المرور الجديدة لازم 8 حروف على الأقل.' }, 400);
+      const row = await db
+        .prepare('SELECT password_hash, password_salt FROM admin_users WHERE id = ?')
+        .bind(user.id)
+        .first();
+      const check = await hashPassword(current, row.password_salt);
+      if (!timingSafeEqualHex(check.hash, row.password_hash)) {
+        return json({ error: 'كلمة المرور الحالية غير صحيحة.' }, 401);
+      }
+      const { hash, salt } = await hashPassword(next);
+      await db.prepare('UPDATE admin_users SET password_hash = ?, password_salt = ? WHERE id = ?').bind(hash, salt, user.id).run();
+      await logAudit(db, user.id, 'password_change', 'user', 'self');
       return json({ ok: true });
     }
 
@@ -911,7 +1088,13 @@ async function handleApi(request, env, url, ctx) {
 
     // ===== Blog posts CRUD =====
     if (path === '/api/admin/posts' && method === 'GET') {
-      const res = await db.prepare('SELECT * FROM blog_posts ORDER BY id DESC').all();
+      const res = await db
+        .prepare(
+          `SELECT p.*, COALESCE(v.count, 0) AS views
+           FROM blog_posts p LEFT JOIN post_views v ON v.slug = p.slug
+           ORDER BY p.id DESC`
+        )
+        .all();
       return json({ posts: res.results || [] });
     }
 

@@ -28,6 +28,7 @@ type Post = {
   cover_url?: string
   status: 'draft' | 'published'
   published_at?: string
+  views?: number
 }
 
 type Project = {
@@ -1108,6 +1109,127 @@ export function SeoTab() {
         ))}
       </div>
       {!rows.length && <p className="text-sm text-stone-400">مفيش صفحات معدّلة يدويًا لحد الآن.</p>}
+    </div>
+  )
+}
+
+type AdminUser = { id: number; email: string; name: string; role: string; created_at?: string }
+
+export function AccountsTab() {
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [message, setMessage] = useState('')
+
+  const load = async () => {
+    const data = await api<{ users: AdminUser[] }>('/api/admin/users')
+    setUsers(data.users)
+  }
+
+  useEffect(() => {
+    load().catch(() => setMessage('تعذر تحميل الحسابات.'))
+  }, [])
+
+  const addUser = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api('/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({ email, name, password }),
+      })
+      setEmail('')
+      setName('')
+      setPassword('')
+      await load()
+      setMessage('تمت إضافة الحساب.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر إضافة الحساب.')
+    }
+  }
+
+  const changePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api('/api/admin/password', {
+        method: 'POST',
+        body: JSON.stringify({ current, next }),
+      })
+      setCurrent('')
+      setNext('')
+      setMessage('تم تغيير كلمة المرور.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر تغيير كلمة المرور.')
+    }
+  }
+
+  const removeUser = async (id: number) => {
+    try {
+      await api(`/api/admin/users/${id}`, { method: 'DELETE' })
+      await load()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر حذف الحساب.')
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <form onSubmit={changePassword} className="glass-panel grid gap-4 rounded-2xl p-6">
+        <h2 className="text-lg font-bold text-white">كلمة المرور</h2>
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>كلمة المرور الحالية</span>
+          <input type="password" value={current} onChange={(event) => setCurrent(event.target.value)} className={inputCls} required />
+        </label>
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>كلمة المرور الجديدة</span>
+          <input type="password" value={next} onChange={(event) => setNext(event.target.value)} className={inputCls} required minLength={8} />
+        </label>
+        <button type="submit" className="koura-primary justify-self-start">تغيير كلمة المرور</button>
+        <p className="text-xs text-stone-400">لو نسيتها، فيه رابط "نسيت كلمة المرور؟" في صفحة الدخول بيبعت رابط على بريدك.</p>
+      </form>
+
+      <form onSubmit={addUser} className="glass-panel grid gap-4 rounded-2xl p-6">
+        <h2 className="text-lg font-bold text-white">إضافة أدمن</h2>
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>الاسم</span>
+          <input value={name} onChange={(event) => setName(event.target.value)} className={inputCls} />
+        </label>
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>البريد الإلكتروني</span>
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} dir="ltr" className={inputCls} required />
+        </label>
+        <label className="grid gap-2 text-sm text-stone-200">
+          <span>كلمة المرور</span>
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={inputCls} required minLength={8} />
+        </label>
+        <button type="submit" className="koura-primary justify-self-start">إضافة الحساب</button>
+      </form>
+
+      {message && <p className="text-sm font-bold text-orange-300 lg:col-span-2">{message}</p>}
+
+      <div className="glass-panel grid gap-3 rounded-2xl p-6 lg:col-span-2">
+        <h2 className="text-lg font-bold text-white">الحسابات</h2>
+        {users.map((user) => (
+          <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-3 last:border-0">
+            <div>
+              <p className="text-sm font-bold text-white">{user.name || user.email}</p>
+              <p className="text-xs text-stone-400" dir="ltr">{user.email}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-stone-500">{user.role === 'owner' ? 'مالك' : 'أدمن'}</span>
+              {user.role !== 'owner' && (
+                <button type="button" onClick={() => removeUser(user.id)} className="rounded-full border border-rose-400/40 px-3 text-xs text-rose-300">
+                  حذف
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

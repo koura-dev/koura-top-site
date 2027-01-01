@@ -189,6 +189,20 @@ export function BlogArticlePage() {
 
   useEffect(() => {
     if (!slug) return
+    // One view per article per browser session.
+    try {
+      const key = `koura-view-${slug}`
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1')
+        fetch('/api/views', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ slug }),
+        }).catch(() => undefined)
+      }
+    } catch {
+      /* private mode: skip counting */
+    }
     fetch(`/api/public/posts/${encodeURIComponent(slug)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { post?: { title_ar: string; excerpt_ar?: string; content_ar?: string; cover_url?: string } } | null) => {

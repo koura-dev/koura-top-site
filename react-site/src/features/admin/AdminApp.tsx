@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { LayoutDashboard, LogOut, Mail, Settings, FileText, Menu, Briefcase, Image, ExternalLink, Search } from 'lucide-react'
 import { api } from '../../services/api'
-import { AdsTab, InquiriesTab, MediaTab, OverviewTab, PagesTab, PostsTab, ProjectsTab, SeoTab, SettingsTab } from './AdminTabs'
+import { AccountsTab, AdsTab, InquiriesTab, MediaTab, OverviewTab, PagesTab, PostsTab, ProjectsTab, SeoTab, SettingsTab } from './AdminTabs'
 
-type Tab = 'overview' | 'inquiries' | 'projects' | 'posts' | 'media' | 'ads' | 'pages' | 'seo' | 'settings'
+type Tab = 'overview' | 'inquiries' | 'projects' | 'posts' | 'media' | 'ads' | 'pages' | 'seo' | 'accounts' | 'settings'
 
 const tabLabels: Record<Tab, string> = {
   overview: 'نظرة عامة',
@@ -15,6 +15,7 @@ const tabLabels: Record<Tab, string> = {
   ads: 'الإعلانات',
   pages: 'الصفحات',
   seo: 'SEO',
+  accounts: 'الحسابات',
   settings: 'إعدادات الموقع',
 }
 
@@ -24,6 +25,12 @@ export function AdminApp() {
   const [needsSetup, setNeedsSetup] = useState(false)
   const [user, setUser] = useState<{ name?: string; email?: string } | null>(null)
   const [authError, setAuthError] = useState('')
+  const [authNotice, setAuthNotice] = useState('')
+  const [resetToken] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    return new URLSearchParams(window.location.search).get('reset') || ''
+  })
+  const [forgotOpen, setForgotOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -93,6 +100,38 @@ export function AdminApp() {
     setUser(null)
   }
 
+  const submitReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setAuthError('')
+    const form = new FormData(event.currentTarget)
+    try {
+      await api('/api/auth/reset', {
+        method: 'POST',
+        body: JSON.stringify({ token: resetToken, password: String(form.get('password') || '') }),
+      })
+      setAuthNotice('تم تغيير كلمة المرور. سجّل الدخول من جديد.')
+      window.history.replaceState({}, '', '/admin/')
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'تعذر تغيير كلمة المرور.')
+    }
+  }
+
+  const submitForgot = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setAuthError('')
+    const form = new FormData(event.currentTarget)
+    try {
+      await api('/api/auth/forgot', {
+        method: 'POST',
+        body: JSON.stringify({ email: String(form.get('email') || '') }),
+      })
+      setAuthNotice('لو البريد مسجل عندنا، رابط إعادة التعيين بيوصله خلال دقائق.')
+      setForgotOpen(false)
+    } catch {
+      setAuthError('تعذر إرسال الرابط.')
+    }
+  }
+
   if (booting) {
     return <div className="grid min-h-screen place-items-center bg-[#09090d] text-white">جارٍ تحميل لوحة التحكم...</div>
   }
@@ -106,6 +145,21 @@ export function AdminApp() {
             <div><b className="gradient-text-orange text-lg">KOURA</b><div className="text-xs text-stone-400">لوحة التحكم</div></div>
           </div>
           {authError && <p role="alert" className="mb-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{authError}</p>}
+          {authNotice && <p className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">{authNotice}</p>}
+          {resetToken && (
+            <form onSubmit={submitReset} className="mb-6 grid gap-4 rounded-2xl border border-orange-400/20 p-4">
+              <h2 className="text-lg font-extrabold">كلمة مرور جديدة</h2>
+              <label className="grid gap-2 text-sm text-stone-200"><span>كلمة المرور الجديدة</span><input name="password" type="password" required minLength={8} className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
+              <button className="koura-primary w-full">حفظ كلمة المرور</button>
+            </form>
+          )}
+          {forgotOpen && (
+            <form onSubmit={submitForgot} className="mb-6 grid gap-4 rounded-2xl border border-white/10 p-4">
+              <h2 className="text-lg font-extrabold">استعادة كلمة المرور</h2>
+              <label className="grid gap-2 text-sm text-stone-200"><span>البريد الإلكتروني</span><input name="email" type="email" required className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
+              <button className="koura-secondary w-full">ابعتلي رابط</button>
+            </form>
+          )}
           {needsSetup ? (
             <form onSubmit={setup} className="grid gap-4">
               <h1 className="text-2xl font-extrabold">إعداد حساب الأدمن الأول</h1>
@@ -120,6 +174,9 @@ export function AdminApp() {
               <label className="grid gap-2 text-sm text-stone-200"><span>البريد الإلكتروني</span><input name="email" type="email" required className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
               <label className="grid gap-2 text-sm text-stone-200"><span>كلمة المرور</span><input name="password" type="password" required className="h-12 rounded-xl border border-white/15 bg-[#100c0a] px-3 outline-none focus:border-orange-400" /></label>
               <button className="koura-primary w-full">دخول</button>
+              <button type="button" onClick={() => setForgotOpen(true)} className="text-xs text-stone-400 underline">
+                نسيت كلمة المرور؟
+              </button>
             </form>
           )}
         </div>
@@ -145,6 +202,7 @@ export function AdminApp() {
             ['ads', ExternalLink, 'الإعلانات'],
             ['pages', FileText, 'الصفحات'],
             ['seo', Search, 'SEO'],
+            ['accounts', Settings, 'الحسابات'],
             ['settings', Settings, 'إعدادات الموقع'],
           ] as [Tab, typeof LayoutDashboard, string][]).map(([tab, Icon, label]) => (
             <button
@@ -191,6 +249,7 @@ export function AdminApp() {
           {activeTab === 'ads' && <AdsTab />}
           {activeTab === 'pages' && <PagesTab />}
           {activeTab === 'seo' && <SeoTab />}
+          {activeTab === 'accounts' && <AccountsTab />}
           {activeTab === 'projects' && <ProjectsTab />}
           {activeTab === 'posts' && <PostsTab />}
           {activeTab === 'settings' && <SettingsTab />}
