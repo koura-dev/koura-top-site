@@ -253,5 +253,47 @@ await fs.writeFile(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries.join('\n')}\n</urlset>\n`,
 )
 
+// The sitemap is the one file a search engine reads without a human looking at it,
+// so a malformed one must break the build instead of shipping quietly.
+const sitemapPath = path.join(dist, 'sitemap.xml')
+const sitemapXml = await fs.readFile(sitemapPath, 'utf8')
+
+function assertValidSitemap(xml) {
+  const problems = []
+  if (!xml.startsWith('<?xml ')) problems.push('missing XML declaration')
+  if (!xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')) {
+    problems.push('missing the sitemaps.org namespace on <urlset>')
+  }
+  if ((xml.match(/<urlset\b/g) || []).length !== 1) problems.push('expected exactly one <urlset>')
+  if (!xml.trimEnd().endsWith('</urlset>')) problems.push('missing closing </urlset>')
+
+  // Any prefixed name must have its xmlns:prefix declared in the same document.
+  const declared = new Set([...xml.matchAll(/xmlns:([A-Za-z][\w.-]*)=/g)].map((m) => m[1]))
+  const used = new Set([...xml.matchAll(/<\/?([A-Za-z][\w.-]*):[A-Za-z]/g)].map((m) => m[1]))
+  for (const prefix of used) {
+    if (!declared.has(prefix)) problems.push(`unbound XML namespace prefix "${prefix}:"`)
+  }
+
+  const open = (xml.match(/<url>/g) || []).length
+  const close = (xml.match(/<\/url>/g) || []).length
+  if (open !== close) problems.push(`unbalanced <url> tags: ${open} open, ${close} closed`)
+
+  const locs = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])
+  if (!locs.length) problems.push('no <loc> entries at all')
+  for (const loc of locs) {
+    if (!loc.startsWith('https://koura.top/')) problems.push(`loc is not an absolute koura.top URL: ${loc}`)
+    if (/[<>&"]/.test(loc)) problems.push(`loc contains an unescaped character: ${loc}`)
+  }
+  if (locs.length !== open) problems.push(`${open} <url> entries but ${locs.length} <loc> entries`)
+
+  if (problems.length) {
+    throw new Error(`Sitemap validation failed:\n  - ${problems.join('\n  - ')}`)
+  }
+  return locs.length
+}
+
+const sitemapCount = assertValidSitemap(sitemapXml)
+
 console.log(`Prerendered ${routes.length} routes with full SEO & JSON-LD`)
+console.log(`Sitemap validated: ${sitemapCount} URLs, namespaces bound, every loc absolute`)
 console.log(`Sitemap: ${sitemapEntries.length} URLs (${dbPosts.length} articles from the database)`)
