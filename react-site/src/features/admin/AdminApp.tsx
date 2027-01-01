@@ -205,8 +205,8 @@ export function AdminApp() {
             ['seo', Search, 'SEO'],
             ['accounts', Settings, 'الحسابات'],
             ['settings', Settings, 'إعدادات الموقع'],
-          ]
-            .filter(([tab]) => allowedTabs.includes(tab as Tab))
+          ] as [Tab, typeof LayoutDashboard, string][])
+            .filter(([tab]) => allowedTabs.includes(tab))
             .map(([tab, Icon, label]) => (
             <button
               key={tab}
