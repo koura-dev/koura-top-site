@@ -56,6 +56,21 @@ function pingIndexNow(env, ctx, urls) {
 // Outbound mail. The provider key lives in the Pages secrets, so the same address
 // the site sends from is the one the reset link comes from.
 async function sendMail(env, { to, subject, text }) {
+  // Cloudflare's own Email Sending binding wins when it exists: no third party,
+  // no API key. Resend stays as the fallback until that path is confirmed.
+  if (env && env.EMAIL && typeof env.EMAIL.send === 'function') {
+    try {
+      await env.EMAIL.send({
+        from: 'KOURA <info@koura.top>',
+        to: [to],
+        subject,
+        text,
+      });
+      return { sent: true, via: 'cloudflare' };
+    } catch (error) {
+      return { sent: false, via: 'cloudflare', reason: String(error && error.message || error).slice(0, 120) };
+    }
+  }
   const key = env && env.RESEND_API_KEY;
   // He asked for this exact sender on everything the site sends.
   const from = 'KOURA <info@koura.top>';

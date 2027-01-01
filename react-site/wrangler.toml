@@ -6,3 +6,7 @@ pages_build_output_dir = "dist"
 binding = "DB"
 database_name = "koura-db"
 database_id = "6919def4-4e62-41a0-8804-4c67c0d194d6"
+
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["info@koura.top"]
